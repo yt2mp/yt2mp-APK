@@ -121,3 +121,47 @@ Eskisi (bozuk olan) masaüstünden kaldırıldı, yedeği burada:
 - Playlist
 - AI proxy'sinin Render'a kurulması
 - Groq anahtarlarının iptal edilip yenilenmesi
+
+---
+
+# Ek — Güncelleme sistemi kontrolü (0.1.1 üzerinde)
+
+Soru: "app içinden update çalışır mı?" Yanıt: **evet, çalışıyor.** Emülatörde
+0.1.1 kurulup arayüzden test edildi.
+
+## Sonuç
+
+| Adım | Sonuç |
+|---|---|
+| Ayarlar → Check | Çalıştı |
+| İndirilen motor dosyası değişti mi | **Evet** (3.170.726 → 3.072.469 bayt) |
+| Ekranda yazan | "Version 2026.08.19. Updated." |
+| Güncellemeden **sonra** video bilgisi çekme | Çalıştı |
+| Güncellemeden **sonra** MP3 indirme | **Saved** — 213.04 sn, 264 kbps, stereo |
+
+Yani güncelleme gerçekten yeni motoru indiriyor (dosya boyutunun değişmesi
+bunun kanıtı) ve indirdiği yeni motorla indirme yapmak da sorunsuz.
+
+Bu ikisinin ayrı ayrı doğrulanması gerekiyordu çünkü ffmpeg düzeltmesi
+uygulamanın kendi dosyalarına dokunuyor, güncelleme ise motoru değiştiriyor.
+Birbirlerini bozmuyorlar: güncelleme sadece motoru değiştiriyor, ffmpeg
+köprüsü her indirmede yeniden kuruluyor.
+
+## Yol boyunca fark edilen bir tuhaflık
+
+Uygulamayı silip yeniden kurduğumda, hiçbir şeye basmadan önce ekranda zaten
+"Version 2026.08.19. Updated." yazıyordu — oysa diskteki motor eski olan
+paketten gelendi.
+
+Sebep: Android'in otomatik yedekleme özelliği, uygulama silinip tekrar
+kurulduğunda ayar dosyalarını geri yüklüyor. Kütüphane motor sürümünü orada
+saklıyor. Motorun kendisi geri gelmiyor (o yedeklenmeyen bir klasörde), ama
+sürüm bilgisi geliyor. Sonuç: numara doğru görünüyor, dosya eski.
+
+**Bu sadece "sil ve yeniden kur" durumunda oluyor**, normal kullanımda ya da
+üstüne güncelleme yüklemede olmuyor. Etkisi de sınırlı: yanlış bir sürüm
+numarası gösteriliyor, indirme bozulmuyor; Check'e basınca kendini düzeltiyor.
+
+Şimdilik dokunmadım çünkü bu davranış kütüphanenin kendi sayaç mantığında ve
+düzeltmesi güncelleme akışını değiştirmeyi gerektiriyor — bugünkü asıl hatayla
+ilgisi yok. Not olarak duruyor; istersen ayrıca ele alırız.
