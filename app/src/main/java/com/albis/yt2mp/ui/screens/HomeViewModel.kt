@@ -7,6 +7,7 @@ import com.albis.yt2mp.ai.AiSearchClient
 import com.albis.yt2mp.data.SettingsStore
 import com.albis.yt2mp.download.DownloadCoordinator
 import com.albis.yt2mp.download.Engine
+import com.albis.yt2mp.download.Updater
 import com.albis.yt2mp.model.Format
 import com.albis.yt2mp.model.Media
 import com.albis.yt2mp.model.Progress
@@ -30,6 +31,9 @@ data class HomeState(
     val defaultAudio: String = "m4a",
     val aiEndpoint: String = "",
     val showSettings: Boolean = false,
+    val downloaderVersion: String? = null,
+    val updating: Boolean = false,
+    val updateMessage: String? = null,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -65,7 +69,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             when (val ready = Engine.ensureReady(getApplication())) {
                 is Engine.Ready.No -> _state.update { it.copy(engineProblem = ready.message) }
-                else -> _state.update { it.copy(engineProblem = null) }
+                else -> _state.update {
+                    it.copy(
+                        engineProblem = null,
+                        downloaderVersion = Updater.currentVersion(getApplication()),
+                    )
+                }
             }
         }
     }
@@ -144,6 +153,26 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun onDefaultAudioChange(id: String) {
         _state.update { it.copy(defaultAudio = id) }
         viewModelScope.launch { settings.setDefaultAudio(id) }
+    }
+
+    fun onCheckForUpdate() {
+        if (_state.value.updating) return
+        _state.update { it.copy(updating = true, updateMessage = null) }
+
+        viewModelScope.launch {
+            val message = when (val result = Updater.update(getApplication())) {
+                is Updater.Result.Updated -> "Updated."
+                is Updater.Result.AlreadyCurrent -> "Already up to date."
+                is Updater.Result.Failed -> result.message
+            }
+            _state.update {
+                it.copy(
+                    updating = false,
+                    updateMessage = message,
+                    downloaderVersion = Updater.currentVersion(getApplication()),
+                )
+            }
+        }
     }
 
     fun onAiEndpointChange(url: String) {

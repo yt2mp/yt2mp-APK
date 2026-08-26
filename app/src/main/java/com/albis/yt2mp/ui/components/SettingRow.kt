@@ -116,3 +116,25 @@ fun TextSetting(
         )
     }
 }
+
+/** An outlined action sitting at the end of a setting row. */
+@Composable
+fun SmallButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPalette.current
+
+    Text(
+        text = label,
+        style = Type.sub,
+        color = if (enabled) palette.text else palette.text3,
+        modifier = modifier
+            .clip(Radius.control)
+            .border(1.dp, palette.borderStrong, Radius.control)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+    )
+}

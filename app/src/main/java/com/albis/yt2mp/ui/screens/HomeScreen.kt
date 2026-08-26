@@ -72,9 +72,13 @@ fun HomeScreen(initialUrl: String? = null) {
                 theme = state.theme,
                 defaultAudio = state.defaultAudio,
                 aiEndpoint = state.aiEndpoint,
+                downloaderVersion = state.downloaderVersion,
+                updating = state.updating,
+                updateMessage = state.updateMessage,
                 onThemeChange = viewModel::onThemeChange,
                 onDefaultAudioChange = viewModel::onDefaultAudioChange,
                 onAiEndpointChange = viewModel::onAiEndpointChange,
+                onCheckForUpdate = viewModel::onCheckForUpdate,
                 onBack = viewModel::onCloseSettings,
             )
             return@Yt2mpTheme
