@@ -1,0 +1,51 @@
+package com.albis.yt2mp.model
+
+/** A fetched video, trimmed to what the result card actually shows. */
+data class Media(
+    val title: String,
+    val uploader: String,
+    val durationSeconds: Int,
+    val thumbnailUrl: String?,
+    val source: Source,
+    val audio: List<Format>,
+    val video: List<Format>,
+)
+
+data class Format(
+    val id: String,
+    val label: String,
+    val kind: Kind,
+    /** Null when the site doesn't report one — shown as an em dash, not zero. */
+    val bytes: Long?,
+    /** Sits next to the label so a codec name never stands alone. */
+    val note: String? = null,
+) {
+    enum class Kind { Audio, Video }
+}
+
+sealed interface Progress {
+    data object Idle : Progress
+
+    data class Running(val fraction: Float, val bytes: Long?) : Progress
+
+    data class Paused(val fraction: Float) : Progress
+
+    data class Done(val displayPath: String) : Progress
+
+    data object Stopped : Progress
+
+    data class Failed(val message: String) : Progress
+}
+
+fun formatBytes(bytes: Long?): String {
+    if (bytes == null || bytes <= 0) return "—"
+    val mb = bytes / 1_048_576.0
+    return if (mb >= 1024) String.format("%.1f GB", mb / 1024) else String.format("%.1f MB", mb)
+}
+
+fun formatDuration(seconds: Int): String {
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val s = seconds % 60
+    return if (h > 0) String.format("%d:%02d:%02d", h, m, s) else String.format("%d:%02d", m, s)
+}
