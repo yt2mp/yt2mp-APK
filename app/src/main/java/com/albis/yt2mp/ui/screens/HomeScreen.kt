@@ -1,5 +1,9 @@
 package com.albis.yt2mp.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,21 +24,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.albis.yt2mp.fake.FakePreviewData
-import com.albis.yt2mp.model.Format
-import com.albis.yt2mp.model.Media
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albis.yt2mp.model.Progress
 import com.albis.yt2mp.model.Source
 import com.albis.yt2mp.model.notice
 import com.albis.yt2mp.ui.components.EmptyHistory
+import com.albis.yt2mp.ui.components.ErrorNotice
 import com.albis.yt2mp.ui.components.InfoNotice
 import com.albis.yt2mp.ui.components.ResultCard
 import com.albis.yt2mp.ui.components.SourceTabs
@@ -46,144 +48,114 @@ import com.albis.yt2mp.ui.theme.Radius
 import com.albis.yt2mp.ui.theme.ThemePref
 import com.albis.yt2mp.ui.theme.Type
 import com.albis.yt2mp.ui.theme.Yt2mpTheme
-import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(initialUrl: String? = null) {
-    var theme by remember { mutableStateOf(ThemePref.Dark) }
-    var source by remember { mutableStateOf(Source.YouTube) }
+    val viewModel: HomeViewModel = viewModel()
+    val state by viewModel.state.collectAsState()
 
-    val dark = theme != ThemePref.Light
+    // Referenced so progress redraws as the coordinator updates.
+    val downloads by viewModel.downloads.collectAsState()
 
-    Yt2mpTheme(pref = theme, source = source) {
-        HomeContent(
-            source = source,
-            dark = dark,
-            initialUrl = initialUrl,
-            onSourceChange = { source = it },
-            onToggleTheme = {
-                theme = if (theme == ThemePref.Dark) ThemePref.Light else ThemePref.Dark
-            },
-        )
-    }
-}
-
-@Composable
-private fun HomeContent(
-    source: Source,
-    dark: Boolean,
-    initialUrl: String?,
-    onSourceChange: (Source) -> Unit,
-    onToggleTheme: () -> Unit,
-) {
-    val palette = LocalPalette.current
-
-    var url by remember { mutableStateOf(initialUrl.orEmpty()) }
-    var loading by remember { mutableStateOf(false) }
-    var media by remember { mutableStateOf<Media?>(null) }
-    val progress = remember { mutableStateMapOf<String, Progress>() }
-
-    // Until the engine is wired in, a fetch just waits a moment and hands back
-    // the stand-in result so the screens can be judged.
-    LaunchedEffect(loading) {
-        if (loading) {
-            delay(900)
-            media = FakePreviewData.forSource(source)
-            loading = false
+    LaunchedEffect(initialUrl) {
+        if (!initialUrl.isNullOrBlank()) {
+            viewModel.onUrlChange(initialUrl)
+            viewModel.onSubmit()
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.bg)
-            .systemBarsPadding(),
-    ) {
-        TopBar(onToggleTheme = onToggleTheme, dark = dark)
+    Yt2mpTheme(pref = state.theme, source = state.source) {
+        val palette = LocalPalette.current
 
-        SourceTabs(
-            selected = source,
-            dark = dark,
-            onSelect = {
-                onSourceChange(it)
-                media = null
-                progress.clear()
-            },
-        )
+        if (state.showSettings) {
+            SettingsScreen(
+                theme = state.theme,
+                defaultAudio = state.defaultAudio,
+                aiEndpoint = state.aiEndpoint,
+                onThemeChange = viewModel::onThemeChange,
+                onDefaultAudioChange = viewModel::onDefaultAudioChange,
+                onAiEndpointChange = viewModel::onAiEndpointChange,
+                onBack = viewModel::onCloseSettings,
+            )
+            return@Yt2mpTheme
+        }
+
+        // Asked for once, and only when a download starts — the notification
+        // is how progress stays visible, but refusing it must not block the
+        // download itself.
+        val askNotifications = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { }
 
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
-                .padding(top = 18.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .fillMaxSize()
+                .background(palette.bg)
+                .systemBarsPadding(),
         ) {
-            val aiUnconfigured = source.isAi
-
-            UrlEntry(
-                value = url,
-                placeholder = source.placeholder,
-                submitLabel = if (source.isAi) "Search" else "Fetch",
-                loading = loading,
-                enabled = !aiUnconfigured,
-                onValueChange = { url = it },
-                onSubmit = { if (url.isNotBlank()) loading = true },
+            TopBar(
+                dark = state.theme != ThemePref.Light,
+                onToggleTheme = viewModel::onThemeToggle,
+                onOpenSettings = viewModel::onOpenSettings,
             )
 
-            if (aiUnconfigured) {
-                InfoNotice(
-                    "AI search isn't switched on yet. It'll start working once " +
-                        "the search service is set up — nothing for you to do."
+            SourceTabs(
+                selected = state.source,
+                dark = state.theme != ThemePref.Light,
+                onSelect = viewModel::onSourceChange,
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp)
+                    .padding(top = 18.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val aiBlocked = state.source.isAi && !state.aiConfigured
+
+                UrlEntry(
+                    value = state.url,
+                    placeholder = state.source.placeholder,
+                    submitLabel = if (state.source.isAi) "Search" else "Fetch",
+                    loading = state.fetching,
+                    enabled = !aiBlocked,
+                    onValueChange = viewModel::onUrlChange,
+                    onSubmit = viewModel::onSubmit,
                 )
-            }
 
-            source.notice?.let { WarnNotice(it) }
+                if (aiBlocked) {
+                    InfoNotice(
+                        "AI search isn't switched on yet. It'll start working once " +
+                            "the search service is set up — nothing for you to do."
+                    )
+                }
 
-            val current = media
-            if (current != null) {
-                ResultCard(
-                    media = current,
-                    progressFor = { progress[it.id] ?: Progress.Idle },
-                    onDownload = { progress[it.id] = Progress.Running(0f, it.bytes) },
-                    onPause = { format ->
-                        val p = progress[format.id]
-                        if (p is Progress.Running) progress[format.id] = Progress.Paused(p.fraction)
-                    },
-                    onResume = { format ->
-                        val p = progress[format.id]
-                        val at = if (p is Progress.Paused) p.fraction else 0f
-                        progress[format.id] = Progress.Running(at, format.bytes)
-                    },
-                    onStop = { progress[it.id] = Progress.Stopped },
-                )
-            } else if (!loading) {
-                EmptyHistory()
-            }
-        }
-    }
+                state.engineProblem?.let {
+                    ErrorNotice("The downloader couldn't start up. $it")
+                }
 
-    FakeProgressDriver(progress)
-}
+                state.source.notice?.let { WarnNotice(it) }
 
-/**
- * Advances any running transfer so the bars actually move while the engine is
- * still disconnected.
- */
-@Composable
-private fun FakeProgressDriver(progress: androidx.compose.runtime.snapshots.SnapshotStateMap<String, Progress>) {
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(120)
-            progress.keys.toList().forEach { key ->
-                val p = progress[key]
-                if (p is Progress.Running) {
-                    val next = p.fraction + 0.012f
-                    progress[key] = if (next >= 1f) {
-                        Progress.Done("Download/yt2mp")
-                    } else {
-                        p.copy(fraction = next)
-                    }
+                state.error?.let { ErrorNotice(it) }
+
+                val media = state.media
+                if (media != null) {
+                    ResultCard(
+                        media = media,
+                        progressFor = { downloads[it.id]?.progress ?: Progress.Idle },
+                        onDownload = { format ->
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            viewModel.onDownload(format)
+                        },
+                        onStop = viewModel::onStop,
+                        onRetry = viewModel::onRetry,
+                    )
+                } else if (!state.fetching) {
+                    EmptyHistory()
                 }
             }
         }
@@ -191,7 +163,11 @@ private fun FakeProgressDriver(progress: androidx.compose.runtime.snapshots.Snap
 }
 
 @Composable
-private fun TopBar(dark: Boolean, onToggleTheme: () -> Unit) {
+private fun TopBar(
+    dark: Boolean,
+    onToggleTheme: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val palette = LocalPalette.current
 
     Row(
@@ -212,6 +188,16 @@ private fun TopBar(dark: Boolean, onToggleTheme: () -> Unit) {
             modifier = Modifier
                 .clip(Radius.micro)
                 .clickableNoRipple(onToggleTheme)
+                .padding(6.dp),
+        )
+
+        Icon(
+            imageVector = Icons.Default.Settings,
+            contentDescription = "Settings",
+            tint = palette.text2,
+            modifier = Modifier
+                .clip(Radius.micro)
+                .clickableNoRipple(onOpenSettings)
                 .padding(6.dp),
         )
     }

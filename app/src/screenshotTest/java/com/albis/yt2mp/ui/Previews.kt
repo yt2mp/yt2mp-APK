@@ -18,6 +18,7 @@ import com.albis.yt2mp.ui.components.ResultCard
 import com.albis.yt2mp.ui.components.SourceTabs
 import com.albis.yt2mp.ui.components.UrlEntry
 import com.albis.yt2mp.ui.components.WarnNotice
+import com.albis.yt2mp.ui.screens.SettingsScreen
 import com.albis.yt2mp.ui.theme.LocalPalette
 import com.albis.yt2mp.ui.theme.ThemePref
 import com.albis.yt2mp.ui.theme.Yt2mpTheme
@@ -46,7 +47,7 @@ fun ResultCardDark() = Frame(dark = true) {
     ResultCard(
         media = FakePreviewData.media,
         progressFor = { Progress.Idle },
-        onDownload = {}, onPause = {}, onResume = {}, onStop = {},
+        onDownload = {}, onStop = {}, onRetry = {},
     )
 }
 
@@ -57,7 +58,7 @@ fun ResultCardLight() = Frame(dark = false) {
     ResultCard(
         media = FakePreviewData.media,
         progressFor = { Progress.Idle },
-        onDownload = {}, onPause = {}, onResume = {}, onStop = {},
+        onDownload = {}, onStop = {}, onRetry = {},
     )
 }
 
@@ -70,12 +71,12 @@ fun ResultCardDownloading() = Frame(dark = true) {
         progressFor = { format: Format ->
             when (format.id) {
                 "m4a" -> Progress.Running(0.62f, format.bytes)
-                "1080" -> Progress.Paused(0.35f)
+                "1080" -> Progress.Failed("Couldn't reach the site.")
                 "720" -> Progress.Done("Download/yt2mp")
                 else -> Progress.Idle
             }
         },
-        onDownload = {}, onPause = {}, onResume = {}, onStop = {},
+        onDownload = {}, onStop = {}, onRetry = {},
     )
 }
 
@@ -106,4 +107,36 @@ fun TabsDegraded() = Yt2mpTheme(source = Source.TikTok) {
             modifier = Modifier.padding(18.dp),
         )
     }
+}
+
+@PreviewTest
+@Preview(name = "Settings · dark", widthDp = 400, heightDp = 900)
+@Composable
+fun SettingsDark() = Yt2mpTheme(pref = ThemePref.Dark, source = Source.YouTube) {
+    SettingsScreen(
+        theme = ThemePref.Dark,
+        defaultAudio = "m4a",
+        aiEndpoint = "",
+        onThemeChange = {},
+        onDefaultAudioChange = {},
+        onAiEndpointChange = {},
+        onBack = {},
+    )
+}
+
+@PreviewTest
+@Preview(name = "Download failed", widthDp = 400, heightDp = 760)
+@Composable
+fun ResultCardFailed() = Frame(dark = true) {
+    ResultCard(
+        media = FakePreviewData.media,
+        progressFor = { format: Format ->
+            when (format.id) {
+                "m4a" -> Progress.Done("Never Gonna Give You Up.m4a")
+                "1080" -> Progress.Failed("Couldn't reach the site.")
+                else -> Progress.Idle
+            }
+        },
+        onDownload = {}, onStop = {}, onRetry = {},
+    )
 }

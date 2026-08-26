@@ -35,9 +35,8 @@ fun FormatRow(
     format: Format,
     progress: Progress,
     onClick: () -> Unit,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
     onStop: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
@@ -62,9 +61,8 @@ fun FormatRow(
         if (busy) {
             InlineProgress(
                 progress = progress,
-                onPause = onPause,
-                onResume = onResume,
                 onStop = onStop,
+                onRetry = onRetry,
                 modifier = Modifier.weight(1f),
             )
         } else {
@@ -94,9 +92,8 @@ fun AudioButton(
     format: Format,
     progress: Progress,
     onClick: () -> Unit,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
     onStop: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalAccent.current
@@ -128,9 +125,8 @@ fun AudioButton(
         if (busy) {
             InlineProgress(
                 progress = progress,
-                onPause = onPause,
-                onResume = onResume,
                 onStop = onStop,
+                onRetry = onRetry,
                 modifier = Modifier.weight(1f),
             )
         } else {
@@ -144,9 +140,8 @@ fun AudioButton(
 @Composable
 private fun InlineProgress(
     progress: Progress,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
     onStop: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
@@ -154,7 +149,6 @@ private fun InlineProgress(
 
     val fraction = when (progress) {
         is Progress.Running -> progress.fraction
-        is Progress.Paused -> progress.fraction
         is Progress.Done -> 1f
         else -> 0f
     }
@@ -181,9 +175,6 @@ private fun InlineProgress(
                         .background(
                             when (progress) {
                                 is Progress.Done -> palette.ok
-                                // A paused transfer is held, not killed, so the
-                                // bar keeps its width but drains of colour.
-                                is Progress.Paused -> palette.text3
                                 else -> accent.color
                             }
                         ),
@@ -204,12 +195,8 @@ private fun InlineProgress(
         )
 
         when (progress) {
-            is Progress.Running -> {
-                MicroButton("Pause", onPause)
-                MicroButton("Stop", onStop, danger = true)
-            }
-            is Progress.Paused -> MicroButton("Resume", onResume)
-            is Progress.Stopped, is Progress.Failed -> MicroButton("Retry", onResume)
+            is Progress.Running -> MicroButton("Stop", onStop, danger = true)
+            is Progress.Stopped, is Progress.Failed -> MicroButton("Retry", onRetry)
             else -> Unit
         }
     }
@@ -217,7 +204,6 @@ private fun InlineProgress(
 
 private fun statusText(progress: Progress): String = when (progress) {
     is Progress.Running -> "${(progress.fraction * 100).toInt()}%"
-    is Progress.Paused -> "Paused"
     is Progress.Done -> "Saved"
     is Progress.Stopped -> "Stopped"
     is Progress.Failed -> progress.message

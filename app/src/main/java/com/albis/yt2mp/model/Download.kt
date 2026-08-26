@@ -25,12 +25,15 @@ data class Format(
     enum class Kind { Audio, Video }
 }
 
+/**
+ * yt-dlp runs as a child process that cannot be suspended and resumed, so
+ * there is deliberately no paused state — offering one would be a button that
+ * lies.
+ */
 sealed interface Progress {
     data object Idle : Progress
 
     data class Running(val fraction: Float, val bytes: Long?) : Progress
-
-    data class Paused(val fraction: Float) : Progress
 
     data class Done(val displayPath: String) : Progress
 
