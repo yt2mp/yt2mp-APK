@@ -2,6 +2,9 @@ plugins {
     // AGP 9 compiles Kotlin itself; only the Compose compiler plugin is extra.
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // Renders the @Preview screens to PNGs so the interface can be reviewed
+    // without a device.
+    alias(libs.plugins.screenshot)
 }
 
 android {
@@ -39,9 +42,22 @@ android {
         jniLibs.useLegacyPackaging = true
     }
 
+    experimentalProperties["android.experimental.enableScreenshotTest"] = true
+
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    lint {
+        // arm64 only is deliberate: bundling python and ffmpeg for every ABI
+        // would multiply the APK size for devices this is not aimed at.
+        disable += "ChromeOsAbiSupport"
+        // Adaptive icons need the -v26 qualifier on the folder even though
+        // minSdk is past it; dropping it stops the resource resolving.
+        disable += "ObsoleteSdkInt"
+        warningsAsErrors = false
+        abortOnError = true
     }
 
     compileOptions {
@@ -76,4 +92,7 @@ dependencies {
 
     implementation(libs.youtubedl.library)
     implementation(libs.youtubedl.ffmpeg)
+
+    screenshotTestImplementation(libs.androidx.compose.ui.tooling)
+    screenshotTestImplementation(libs.screenshot.validation.api)
 }
