@@ -88,11 +88,16 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalAccent.current
+    val palette = LocalPalette.current
+    val active = enabled || loading
 
+    // An empty input is the normal opening state, not a fault, so the idle
+    // button sits quiet on the surface ramp instead of a dimmed accent —
+    // a washed-out red reads as broken.
     Box(
         modifier = modifier
             .clip(Radius.control)
-            .background(if (enabled || loading) accent.color else accent.color.copy(alpha = 0.4f))
+            .background(if (active) accent.color else palette.surface2)
             .then(if (enabled) Modifier.clickableNoRipple(onClick) else Modifier)
             .padding(vertical = 13.dp),
         contentAlignment = Alignment.Center,
@@ -108,7 +113,11 @@ fun PrimaryButton(
                     modifier = Modifier.size(14.dp),
                 )
             }
-            Text(label, style = Type.button, color = accent.on)
+            Text(
+                text = label,
+                style = Type.button,
+                color = if (active) accent.on else palette.text3,
+            )
         }
     }
 }

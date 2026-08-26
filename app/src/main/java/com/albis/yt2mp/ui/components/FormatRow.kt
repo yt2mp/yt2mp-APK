@@ -56,7 +56,7 @@ fun FormatRow(
             text = format.label,
             style = Type.label,
             color = palette.text,
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier.width(72.dp),
         )
 
         if (busy) {
@@ -68,6 +68,8 @@ fun FormatRow(
                 modifier = Modifier.weight(1f),
             )
         } else {
+            // The note takes the slack so every size lands on the same right
+            // edge — that column is meant to be compared down.
             Text(
                 text = format.note.orEmpty(),
                 style = Type.sub,

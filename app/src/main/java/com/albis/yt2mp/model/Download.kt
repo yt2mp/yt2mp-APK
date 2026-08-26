@@ -1,5 +1,7 @@
 package com.albis.yt2mp.model
 
+import java.util.Locale
+
 /** A fetched video, trimmed to what the result card actually shows. */
 data class Media(
     val title: String,
@@ -37,15 +39,27 @@ sealed interface Progress {
     data class Failed(val message: String) : Progress
 }
 
+// Figures are compared against each other, not read aloud, so they stay in a
+// fixed locale rather than following the phone's decimal separator.
+private val FIGURES = Locale.US
+
 fun formatBytes(bytes: Long?): String {
     if (bytes == null || bytes <= 0) return "—"
     val mb = bytes / 1_048_576.0
-    return if (mb >= 1024) String.format("%.1f GB", mb / 1024) else String.format("%.1f MB", mb)
+    return if (mb >= 1024) {
+        String.format(FIGURES, "%.1f GB", mb / 1024)
+    } else {
+        String.format(FIGURES, "%.1f MB", mb)
+    }
 }
 
 fun formatDuration(seconds: Int): String {
     val h = seconds / 3600
     val m = (seconds % 3600) / 60
     val s = seconds % 60
-    return if (h > 0) String.format("%d:%02d:%02d", h, m, s) else String.format("%d:%02d", m, s)
+    return if (h > 0) {
+        String.format(FIGURES, "%d:%02d:%02d", h, m, s)
+    } else {
+        String.format(FIGURES, "%d:%02d", m, s)
+    }
 }
