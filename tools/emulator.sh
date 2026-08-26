@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Starts the test emulator, installs the debug APK and launches the app.
 #
-# Two things this pins down, both learned the hard way:
-#   -gpu host        swiftshader_indirect died with "bad color buffer handle"
-#   -window-x/-y     the window otherwise reopens half off-screen
+# -gpu host is deliberate: swiftshader_indirect died with "bad color buffer
+# handle" mid-session. Window position comes from
+# ~/.android/emulator-ui-settings.ini, since this emulator build rejects
+# -window-x/-window-y as unknown options.
 #
 # Usage: tools/emulator.sh [avd-name]
 
@@ -25,7 +26,6 @@ echo "Starting $AVD…"
 "$EMU" -avd "$AVD" \
   -no-snapshot -no-boot-anim \
   -gpu host \
-  -window-x 80 -window-y 40 \
   -memory 2048 &
 
 echo "Waiting for boot…"

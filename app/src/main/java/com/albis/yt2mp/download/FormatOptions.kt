@@ -44,16 +44,23 @@ object FormatOptions {
     private fun video(request: YoutubeDLRequest, id: String) {
         val height = id.toIntOrNull()
         if (height != null) {
-            // Prefer streams that are already mp4/m4a so the merge is a
-            // container copy instead of a transcode.
+            // H.264 first, even though AV1 and VP9 are smaller at the same
+            // height. A mid-range phone decodes H.264 in hardware and plays it
+            // cold; AV1 falls back to software, which stutters and drains the
+            // battery. Size is the wrong thing to optimise here.
             request.addOption(
                 "-f",
-                "bestvideo[height<=$height][ext=mp4]+bestaudio[ext=m4a]/" +
+                "bestvideo[height<=$height][vcodec^=avc1]+bestaudio[ext=m4a]/" +
+                    "bestvideo[height<=$height][ext=mp4]+bestaudio[ext=m4a]/" +
                     "bestvideo[height<=$height]+bestaudio/" +
                     "best[height<=$height]/best",
             )
         } else {
-            request.addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best")
+            request.addOption(
+                "-f",
+                "bestvideo[vcodec^=avc1]+bestaudio[ext=m4a]/" +
+                    "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
+            )
         }
         request.addOption("--merge-output-format", "mp4")
     }

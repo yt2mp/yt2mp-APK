@@ -72,7 +72,11 @@ object MediaMapper {
             .filter { height -> available.any { it >= height - 40 && it <= height + 40 } }
             .mapNotNull { height ->
                 val candidates = withVideo.filter { it.height in (height - 40)..(height + 40) }
-                val pick = candidates.filter { it.ext == "mp4" }.minByOrNull { sizeOf(it) ?: Long.MAX_VALUE }
+                // Must match the codec preference in FormatOptions, or the
+                // size shown is not the size that gets downloaded.
+                val pick = candidates.filter { it.vcodec?.startsWith("avc1") == true }
+                    .minByOrNull { sizeOf(it) ?: Long.MAX_VALUE }
+                    ?: candidates.filter { it.ext == "mp4" }.minByOrNull { sizeOf(it) ?: Long.MAX_VALUE }
                     ?: candidates.minByOrNull { sizeOf(it) ?: Long.MAX_VALUE }
                     ?: return@mapNotNull null
 
