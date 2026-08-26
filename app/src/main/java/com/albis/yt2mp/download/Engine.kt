@@ -87,8 +87,13 @@ object Engine {
             val workDir = File(context.cacheDir, "dl/$processId").apply { mkdirs() }
 
             try {
+                // Overrides the library's own --ffmpeg-location, which points
+                // straight at a binary that cannot start. Last one wins.
+                val ffmpegDir = FfmpegBridge.prepare(context)
+
                 val request = YoutubeDLRequest(url).apply {
                     addOption("--no-playlist")
+                    ffmpegDir?.let { addOption("--ffmpeg-location", it.absolutePath) }
                     addOption("--no-mtime")
                     addOption("-o", "${workDir.absolutePath}/%(title).100s.%(ext)s")
                     addOption("--socket-timeout", "10")
@@ -155,6 +160,11 @@ object Engine {
 
             "requested format" in raw ->
                 "That quality isn't available for this video. Try another one."
+
+            // Worth its own wording: the download itself succeeded and only
+            // the conversion step failed, so "try again" is misleading advice.
+            "ffmpeg not found" in raw || "postprocessing" in raw ->
+                "The file downloaded but couldn't be converted. Try M4A instead."
 
             else -> "That didn't work. Try again in a moment."
         }
