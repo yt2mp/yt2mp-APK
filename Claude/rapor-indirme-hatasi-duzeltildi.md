@@ -165,3 +165,61 @@ numarası gösteriliyor, indirme bozulmuyor; Check'e basınca kendini düzeltiyo
 Şimdilik dokunmadım çünkü bu davranış kütüphanenin kendi sayaç mantığında ve
 düzeltmesi güncelleme akışını değiştirmeyi gerektiriyor — bugünkü asıl hatayla
 ilgisi yok. Not olarak duruyor; istersen ayrıca ele alırız.
+
+---
+
+# Ek 2 — Mix ve playlist davranışı (0.1.1'de test edildi)
+
+## Kısa cevap
+
+- **Mix linkleri (`list=RD…`) düzgün çalışıyor.**
+- **Playlist linkleri düzgün çalışmıyor** — çökmüyor ama yanlış davranıyor.
+
+## Test sonuçları
+
+| Link tipi | Sonuç |
+|---|---|
+| Normal video (`watch?v=…`) | Doğru |
+| **Mix** (`watch?v=…&list=RD…`) | **Doğru** — sadece o videoyu alıyor |
+| Playlist içindeki video (`watch?v=…&list=PL…`) | Doğru — sadece o videoyu alıyor |
+| **Sadece playlist** (`playlist?list=PL…`) | **Yanlış** — aşağıya bak |
+
+## Playlist'te ne oluyor
+
+19 videoluk bir playlist linki denendi. İki sorun var:
+
+**1. Sessizce yanlış videoyu veriyor.** Uygulama playlist'in
+**ilk videosunu** çekip sanki sen onu istemişsin gibi gösteriyor. Ekranda
+playlist olduğuna dair hiçbir işaret yok; kullanıcı 19 şarkılık listeyi
+indirdiğini sanıp tek video alıyor. Yanlış cevabı doğru cevap gibi
+göstermek, hata vermekten daha kötü.
+
+**2. Çok uzun sürüyor.** 19 videoluk listede ~3 dakika döndü. Sebep:
+uygulama `--no-playlist` diyor ama YouTube'un playlist sayfası için bu
+yeterli olmuyor; motor listedeki videoları **tek tek** açıyor. 200 videoluk
+bir listede bu pratikte hiç bitmiyor (yerelde denendi, zaman aşımına uğradı).
+Bu sırada ekranda sadece dönen bir halka var.
+
+## Ayrıca: arayüz yalan söylüyor
+
+Giriş kutusunun altında şu yazıyor:
+
+> "youtube.com/watch?v=…  ·  **or a playlist link**"
+> "Paste a video **or playlist** link to pull the audio or the video."
+
+Yani arayüz playlist desteklediğini **söylüyor**, ama kod her istekte
+`--no-playlist` gönderiyor. Bu ikisi çelişiyor. Planda playlist zaten
+"sonraya bırakıldı" diye işaretliydi; metin ondan kalmış.
+
+## Öneri (senin kararın, ben dokunmadım)
+
+Sırasıyla, en ucuzdan en pahalıya:
+
+1. **Metni düzelt** — playlist vaadini kaldır. Beş dakikalık iş, yalanı bitirir.
+2. **Playlist linkini tanı ve düz dille söyle** — "Bu bir liste linki. Şimdilik
+   tek tek video indirebiliyorum." Kullanıcı ne olduğunu anlar, 3 dakika
+   boşuna beklemez.
+3. **Gerçek playlist desteği** — liste ekranı, seçim, sıraya alma. Asıl iş bu
+   ve zaten planda "sonraya" denmişti.
+
+En azından 1 ve 2 yapılmalı; şu anki hali kullanıcıyı yanıltıyor.
