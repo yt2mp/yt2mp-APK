@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark is the default theme, so the launch window matches it. -->
+    <color name="launch_background">#131316</color>
+    <color name="ic_launcher_background">#131316</color>
+</resources>
