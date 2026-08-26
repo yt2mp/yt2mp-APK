@@ -21,6 +21,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
+        // Release ships arm64 only; python and ffmpeg weigh ~40MB per ABI and
+        // no real phone this targets needs another one.
         ndk { abiFilters += "arm64-v8a" }
 
         // No key ships in the APK — an APK is a zip. The phone only ever talks
@@ -29,6 +31,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Emulators are x86_64, so the debug APK carries that too —
+            // otherwise installing there fails with NO_MATCHING_ABIS.
+            ndk { abiFilters += "x86_64" }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -77,6 +84,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.datastore.preferences)
 
     implementation(platform(libs.androidx.compose.bom))

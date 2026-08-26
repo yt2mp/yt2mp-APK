@@ -35,9 +35,8 @@ fun ResultCard(
     media: Media,
     progressFor: (Format) -> Progress,
     onDownload: (Format) -> Unit,
-    onPause: (Format) -> Unit,
-    onResume: (Format) -> Unit,
     onStop: (Format) -> Unit,
+    onRetry: (Format) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
@@ -96,9 +95,8 @@ fun ResultCard(
                         format = format,
                         progress = progressFor(format),
                         onClick = { onDownload(format) },
-                        onPause = { onPause(format) },
-                        onResume = { onResume(format) },
                         onStop = { onStop(format) },
+                        onRetry = { onRetry(format) },
                     )
                 } else {
                     HorizontalDivider(color = palette.border)
@@ -106,9 +104,8 @@ fun ResultCard(
                         format = format,
                         progress = progressFor(format),
                         onClick = { onDownload(format) },
-                        onPause = { onPause(format) },
-                        onResume = { onResume(format) },
                         onStop = { onStop(format) },
+                        onRetry = { onRetry(format) },
                     )
                 }
             }
@@ -121,9 +118,8 @@ fun ResultCard(
                         format = format,
                         progress = progressFor(format),
                         onClick = { onDownload(format) },
-                        onPause = { onPause(format) },
-                        onResume = { onResume(format) },
                         onStop = { onStop(format) },
+                        onRetry = { onRetry(format) },
                     )
                 }
             }

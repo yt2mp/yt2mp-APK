@@ -1,0 +1,154 @@
+package com.albis.yt2mp.ui.screens
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.albis.yt2mp.ai.AiSearchClient
+import com.albis.yt2mp.data.SettingsStore
+import com.albis.yt2mp.download.DownloadCoordinator
+import com.albis.yt2mp.download.Engine
+import com.albis.yt2mp.model.Format
+import com.albis.yt2mp.model.Media
+import com.albis.yt2mp.model.Progress
+import com.albis.yt2mp.model.Source
+import com.albis.yt2mp.ui.theme.ThemePref
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class HomeState(
+    val source: Source = Source.YouTube,
+    val url: String = "",
+    val theme: ThemePref = ThemePref.Dark,
+    val fetching: Boolean = false,
+    val media: Media? = null,
+    val error: String? = null,
+    val aiConfigured: Boolean = false,
+    val engineProblem: String? = null,
+    val defaultAudio: String = "m4a",
+    val aiEndpoint: String = "",
+    val showSettings: Boolean = false,
+)
+
+class HomeViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val settings = SettingsStore(app)
+    private val ai = AiSearchClient { endpoint }
+
+    @Volatile
+    private var endpoint: String = ""
+
+    private val _state = MutableStateFlow(HomeState())
+    val state: StateFlow<HomeState> = _state.asStateFlow()
+
+    val downloads: StateFlow<Map<String, DownloadCoordinator.Job>> = DownloadCoordinator.state
+
+    init {
+        viewModelScope.launch {
+            settings.settings.collect { saved ->
+                endpoint = saved.aiEndpoint
+                _state.update {
+                    it.copy(
+                        theme = saved.theme,
+                        defaultAudio = saved.defaultAudio,
+                        aiEndpoint = saved.aiEndpoint,
+                        aiConfigured = saved.aiEndpoint.isNotBlank(),
+                    )
+                }
+            }
+        }
+
+        // Unpacking python and ffmpeg takes a moment on first launch; doing it
+        // now means the first download doesn't pay for it.
+        viewModelScope.launch {
+            when (val ready = Engine.ensureReady(getApplication())) {
+                is Engine.Ready.No -> _state.update { it.copy(engineProblem = ready.message) }
+                else -> _state.update { it.copy(engineProblem = null) }
+            }
+        }
+    }
+
+    fun onUrlChange(value: String) = _state.update { it.copy(url = value, error = null) }
+
+    fun onSourceChange(source: Source) = _state.update {
+        it.copy(source = source, media = null, error = null)
+    }
+
+    fun onThemeToggle() {
+        val next = if (_state.value.theme == ThemePref.Dark) ThemePref.Light else ThemePref.Dark
+        _state.update { it.copy(theme = next) }
+        viewModelScope.launch { settings.setTheme(next) }
+    }
+
+    fun onSubmit() {
+        val current = _state.value
+        val input = current.url.trim()
+        if (input.isEmpty() || current.fetching) return
+
+        _state.update { it.copy(fetching = true, error = null, media = null) }
+
+        viewModelScope.launch {
+            val link = if (current.source.isAi) {
+                when (val result = ai.search(input)) {
+                    is AiSearchClient.Result.Found -> result.url
+                    is AiSearchClient.Result.Unconfigured -> {
+                        _state.update {
+                            it.copy(fetching = false, error = "AI search isn't switched on yet.")
+                        }
+                        return@launch
+                    }
+                    is AiSearchClient.Result.Error -> {
+                        _state.update { it.copy(fetching = false, error = result.message) }
+                        return@launch
+                    }
+                }
+            } else {
+                input
+            }
+
+            Engine.fetch(getApplication(), link, current.source)
+                .onSuccess { media ->
+                    _state.update { it.copy(fetching = false, media = media, url = link) }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(fetching = false, error = error.message ?: "That didn't work.")
+                    }
+                }
+        }
+    }
+
+    fun onDownload(format: Format) {
+        val current = _state.value
+        val media = current.media ?: return
+        DownloadCoordinator.start(getApplication(), current.url, media.title, format)
+    }
+
+    fun onStop(format: Format) = DownloadCoordinator.stop(getApplication(), format.id)
+
+    fun onRetry(format: Format) = DownloadCoordinator.retry(getApplication(), format.id)
+
+    fun progressOf(format: Format): Progress = DownloadCoordinator.progressOf(format.id)
+
+    fun onOpenSettings() = _state.update { it.copy(showSettings = true) }
+
+    fun onCloseSettings() = _state.update { it.copy(showSettings = false) }
+
+    fun onThemeChange(pref: ThemePref) {
+        _state.update { it.copy(theme = pref) }
+        viewModelScope.launch { settings.setTheme(pref) }
+    }
+
+    fun onDefaultAudioChange(id: String) {
+        _state.update { it.copy(defaultAudio = id) }
+        viewModelScope.launch { settings.setDefaultAudio(id) }
+    }
+
+    fun onAiEndpointChange(url: String) {
+        endpoint = url
+        _state.update { it.copy(aiEndpoint = url, aiConfigured = url.isNotBlank()) }
+        viewModelScope.launch { settings.setAiEndpoint(url) }
+    }
+}

@@ -1,0 +1,162 @@
+package com.albis.yt2mp.download
+
+import android.content.Context
+import android.util.Log
+import com.albis.yt2mp.model.Format
+import com.albis.yt2mp.model.Media
+import com.albis.yt2mp.model.Source
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private const val TAG = "Engine"
+
+/**
+ * Wraps yt-dlp. Everything here blocks a thread and must stay off the main one.
+ */
+object Engine {
+
+    sealed interface Ready {
+        data object Yes : Ready
+        data class No(val message: String) : Ready
+        data object Unknown : Ready
+    }
+
+    @Volatile
+    var ready: Ready = Ready.Unknown
+        private set
+
+    private val initLock = Mutex()
+
+    /**
+     * Unpacks the bundled python and ffmpeg on first run. Safe to call more
+     * than once; the library itself no-ops after the first success.
+     */
+    suspend fun ensureReady(context: Context): Ready = initLock.withLock {
+        if (ready is Ready.Yes) return@withLock ready
+
+        withContext(Dispatchers.IO) {
+            ready = try {
+                YoutubeDL.init(context)
+                FFmpeg.init(context)
+                Ready.Yes
+            } catch (e: Throwable) {
+                Log.e(TAG, "engine init failed", e)
+                Ready.No(friendlyError(e))
+            }
+        }
+        ready
+    }
+
+    suspend fun fetch(context: Context, url: String, source: Source): Result<Media> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                check(ensureReady(context) is Ready.Yes) { "The downloader isn't ready yet." }
+                val info = YoutubeDL.getInfo(YoutubeDLRequest(url).apply {
+                    addOption("--no-playlist")
+                    addOption("--socket-timeout", "10")
+                    addOption("-R", "1")
+                })
+                MediaMapper.from(info, source)
+            }.recoverCatching { throw FriendlyError(friendlyError(it), it) }
+        }
+
+    /**
+     * Runs one download to completion and hands the file to MediaStore.
+     *
+     * [processId] is what cancellation targets, so it must be unique per
+     * attempt rather than per format.
+     */
+    suspend fun download(
+        context: Context,
+        url: String,
+        format: Format,
+        processId: String,
+        onProgress: (Float) -> Unit,
+    ): Result<MediaStoreSink.Saved> = withContext(Dispatchers.IO) {
+        runCatching {
+            check(ensureReady(context) is Ready.Yes) { "The downloader isn't ready yet." }
+
+            // A scratch folder per attempt keeps the finished file easy to
+            // find afterwards — yt-dlp decides the final extension itself.
+            val workDir = File(context.cacheDir, "dl/$processId").apply { mkdirs() }
+
+            try {
+                val request = YoutubeDLRequest(url).apply {
+                    addOption("--no-playlist")
+                    addOption("--no-mtime")
+                    addOption("-o", "${workDir.absolutePath}/%(title).100s.%(ext)s")
+                    addOption("--socket-timeout", "10")
+                    addOption("-R", "3")
+                    FormatOptions.apply(this, format)
+                }
+
+                YoutubeDL.execute(request, processId) { progress, _, _ ->
+                    if (progress >= 0f) onProgress(progress / 100f)
+                }
+
+                val produced = workDir.listFiles()
+                    ?.filter { it.isFile && it.length() > 0 }
+                    ?.maxByOrNull { it.length() }
+                    ?: error("The download finished but no file was produced.")
+
+                MediaStoreSink.save(context, produced).getOrThrow()
+            } finally {
+                workDir.deleteRecursively()
+            }
+        }.recoverCatching { throw asFriendly(it) }
+    }
+
+    fun cancel(processId: String): Boolean = runCatching {
+        YoutubeDL.destroyProcessById(processId)
+    }.getOrDefault(false)
+
+    class FriendlyError(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+    class Canceled : Exception("Stopped")
+
+    private fun asFriendly(e: Throwable): Throwable = when (e) {
+        is YoutubeDL.CanceledException -> Canceled()
+        is FriendlyError -> e
+        else -> FriendlyError(friendlyError(e), e)
+    }
+
+    /**
+     * yt-dlp's stderr is written for people who run it in a terminal. The
+     * audience here mostly won't know what a codec or an extractor is, so the
+     * few failures that actually mean something get plain wording and the rest
+     * collapse into one honest sentence.
+     */
+    private fun friendlyError(e: Throwable): String {
+        val raw = (e.message ?: "").lowercase()
+        return when {
+            "unable to download webpage" in raw ||
+                "network" in raw ||
+                "timed out" in raw ||
+                "connection" in raw ->
+                "Couldn't reach the site. Check your connection and try again."
+
+            "video unavailable" in raw || "not available" in raw ->
+                "That video isn't available any more."
+
+            "private video" in raw || "sign in" in raw || "login" in raw ->
+                "That one is private, so it can't be downloaded."
+
+            "is not a valid url" in raw || "unsupported url" in raw ->
+                "That link doesn't look like something this can open."
+
+            "no space left" in raw ->
+                "Your phone is out of space."
+
+            "requested format" in raw ->
+                "That quality isn't available for this video. Try another one."
+
+            else -> "That didn't work. Try again in a moment."
+        }
+    }
+}
