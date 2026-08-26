@@ -117,9 +117,13 @@ fun SettingsDark() = Yt2mpTheme(pref = ThemePref.Dark, source = Source.YouTube) 
         theme = ThemePref.Dark,
         defaultAudio = "m4a",
         aiEndpoint = "",
+        downloaderVersion = "2026.08.19",
+        updating = false,
+        updateMessage = null,
         onThemeChange = {},
         onDefaultAudioChange = {},
         onAiEndpointChange = {},
+        onCheckForUpdate = {},
         onBack = {},
     )
 }

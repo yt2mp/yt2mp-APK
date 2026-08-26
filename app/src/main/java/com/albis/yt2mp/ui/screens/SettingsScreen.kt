@@ -25,6 +25,7 @@ import com.albis.yt2mp.download.FormatOptions
 import com.albis.yt2mp.ui.components.SectionLabel
 import com.albis.yt2mp.ui.components.SegmentedChoice
 import com.albis.yt2mp.ui.components.SettingRow
+import com.albis.yt2mp.ui.components.SmallButton
 import com.albis.yt2mp.ui.components.TextSetting
 import com.albis.yt2mp.ui.components.clickableNoRipple
 import com.albis.yt2mp.ui.theme.LocalPalette
@@ -37,9 +38,13 @@ fun SettingsScreen(
     theme: ThemePref,
     defaultAudio: String,
     aiEndpoint: String,
+    downloaderVersion: String?,
+    updating: Boolean,
+    updateMessage: String?,
     onThemeChange: (ThemePref) -> Unit,
     onDefaultAudioChange: (String) -> Unit,
     onAiEndpointChange: (String) -> Unit,
+    onCheckForUpdate: () -> Unit,
     onBack: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -131,6 +136,25 @@ fun SettingsScreen(
                     style = Type.sub,
                     color = palette.text3,
                     modifier = Modifier.padding(bottom = 14.dp),
+                )
+            }
+
+            HorizontalDivider(color = palette.border)
+
+            SectionLabel("Updates")
+            SettingRow(
+                name = "Downloader",
+                hint = buildString {
+                    append("The part that fetches videos. Update it if a site ")
+                    append("stops working.")
+                    downloaderVersion?.let { append("  Version ").append(it).append(".") }
+                    updateMessage?.let { append("  ").append(it) }
+                },
+            ) {
+                SmallButton(
+                    label = if (updating) "Checking…" else "Check",
+                    enabled = !updating,
+                    onClick = onCheckForUpdate,
                 )
             }
 
