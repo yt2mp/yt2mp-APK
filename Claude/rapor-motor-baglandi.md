@@ -153,3 +153,66 @@ sürüm. Başka yeni bağımlılık yok.
 
 Emülatörü `tools/emulator.sh` ile açıp bir M4A indirmesini sonuna kadar
 götürmek ve dosyanın Download/yt2mp altında oluştuğunu görmek.
+
+---
+
+# Ek — Cihazda tam doğrulama (12:47–12:55)
+
+Emülatörü yeniden açıp indirmeyi **sonuna kadar** götürdüm. Önceki raporda
+eksik kalan adım artık tamamlandı.
+
+## Kanıtlanan şeyler
+
+**Ses (M4A) indirmesi bitti.** Ekranda yeşil "Saved" göründü. Dosya:
+```
+/sdcard/Download/yt2mp/Rick Astley - ... (4K Remaster).m4a   3.452.153 bayt
+```
+MediaStore'a da kayıtlı (`relative_path=Download/yt2mp/`). Boyut, masaüstünde
+yt-dlp ile indirdiğim dosyayla **birebir aynı**.
+
+Dosyayı çekip inceledim: `aac`, stereo, 213,09 sn (3:33 — ekrandaki süreyle
+aynı), 129 kbps. Yani **yeniden kodlanmamış**, YouTube'un AAC akışı olduğu
+gibi kaydedilmiş. CLAUDE.md'nin asıl istediği buydu.
+
+**Video indirmesi de çalışıyor.** Ses+video birleştirmesi doğru: tek mp4,
+içinde hem görüntü hem ses, süre tam.
+
+**Diğer doğrulananlar:** açık/koyu tema geçişi, ayarın kaydedilmesi, ayarlar
+ekranı, geri dönüş, paylaşımla gelen linkin otomatik aranması, indirme
+bildirimi.
+
+## Bulup düzelttiğim gerçek hata: AV1 codec
+
+İlk video indirmesi **AV1** ile geldi (21 MB). Bu bir hata çünkü:
+- `[ext=mp4]` filtresi hem AV1 (398) hem H.264 (136) ile eşleşiyor
+- ben "en küçüğü" seçtiğim için AV1 kazanıyordu
+- **AV1 orta seviye telefonlarda donanımla çözülmez** — yazılıma düşer,
+  görüntü takılır, pil biter
+
+CLAUDE.md "orta seviye telefonda akıcı çalışsın, amiral gemisi varsayma"
+diyor. Küçük dosya uğruna oynatılamayan video yanlış takas.
+
+**Düzeltme:** `vcodec^=avc1` (H.264) artık ilk tercih; AV1/VP9 sadece H.264
+yoksa. `MediaMapper` de aynı tercihle boyut hesaplıyor, yoksa ekranda yazan
+boyut inen dosyayla tutmuyordu.
+
+Doğrulandı — düzeltmeden sonra tekrar indirdim:
+```
+codec_name=h264   height=720   codec_name=aac   duration=213.09
+```
+Ekrandaki boyutlar da güncellendi: 720p 20.1 → 28.5 MB, 1080p 32.3 → 80.5 MB.
+Bu sayılar artık gerçekten inen dosyanın boyutu.
+
+## Emülatör notu
+
+`-window-x` / `-window-y` bu emülatör sürümünde **geçersiz seçenek** —
+`tools/emulator.sh` bu yüzden bir kez başlamadı, düzeltildi. Pencere konumu
+`~/.android/emulator-ui-settings.ini` üstünden ayarlanıyor.
+
+`-gpu host` ile çökme yaşanmadı (swiftshader çöküyordu).
+
+## Şu an durum
+
+Emülatör hâlâ açık. Kapatmak istersen pencereden kapatabilirsin.
+
+Kalanlar: geçmiş listesi, playlist, logo, imzalama, AI proxy sunucusu.
