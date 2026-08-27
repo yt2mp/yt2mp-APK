@@ -3,6 +3,8 @@ package com.albis.yt2mp.download
 import android.content.Context
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -23,6 +25,39 @@ object Updater {
 
     fun currentVersion(context: Context): String? =
         runCatching { YoutubeDL.version(context) }.getOrNull()
+
+    /**
+     * Replaces the downloader shipped inside the APK the first time the app
+     * runs, before the user asks for anything.
+     *
+     * This is not a nicety. The bundled yt-dlp is fixed at build time, and
+     * YouTube stops honouring old builds: measured on device, the bundled
+     * 2025.11.12 answers "HTTP Error 403: Forbidden" for the media itself
+     * while the current build downloads the same track fine. Without this a
+     * fresh install looks broken — the card appears, then every download
+     * fails — and the fix would be a Settings button nobody knows to press.
+     *
+     * Runs once per install, quietly: no spinner, no message. A failure is
+     * ignored because the manual button in Settings is still there, and a
+     * download that would have worked anyway should not be blocked by it.
+     */
+    suspend fun updateOnFirstRunIfNeeded(context: Context) = bootstrapLock.withLock {
+        val prefs = context.getSharedPreferences("updater", Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_BOOTSTRAPPED, false)) return@withLock
+
+        // Launch and the first download both call this; the lock makes the
+        // second one wait for the first rather than start a second update.
+        val result = update(context)
+        // Only remember success: a failed attempt (no network on first launch)
+        // should be retried next time rather than leaving a stale downloader.
+        if (result !is Result.Failed) {
+            prefs.edit().putBoolean(KEY_BOOTSTRAPPED, true).apply()
+        }
+    }
+
+    private const val KEY_BOOTSTRAPPED = "bootstrapped"
+
+    private val bootstrapLock = Mutex()
 
     suspend fun update(context: Context): Result = withContext(Dispatchers.IO) {
         if (Engine.ensureReady(context) !is Engine.Ready.Yes) {
