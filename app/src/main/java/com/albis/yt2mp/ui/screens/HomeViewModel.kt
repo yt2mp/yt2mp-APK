@@ -13,6 +13,7 @@ import com.albis.yt2mp.model.Media
 import com.albis.yt2mp.model.Progress
 import com.albis.yt2mp.model.Source
 import com.albis.yt2mp.ui.theme.ThemePref
+import com.albis.yt2mp.update.AppUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +36,12 @@ data class HomeState(
     val downloaderVersion: String? = null,
     val updating: Boolean = false,
     val updateMessage: String? = null,
+    val appVersion: String = "",
+    val appUpdate: AppUpdater.Result.Available? = null,
+    val appUpdateBusy: Boolean = false,
+    val appUpdateMessage: String? = null,
+    /** 0..1 while the new release downloads; null when nothing is running. */
+    val appUpdateProgress: Float? = null,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -45,7 +52,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile
     private var endpoint: String = ""
 
-    private val _state = MutableStateFlow(HomeState())
+    private val _state = MutableStateFlow(HomeState(appVersion = AppUpdater.currentVersion()))
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
     val downloads: StateFlow<Map<String, DownloadCoordinator.Job>> = DownloadCoordinator.state
@@ -171,6 +178,55 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun onSaveLocationChange(id: String) {
         _state.update { it.copy(saveLocation = id) }
         viewModelScope.launch { settings.setSaveLocation(id) }
+    }
+
+    /**
+     * Looks for a newer yt2mp. Mirrors the desktop build: the check only
+     * reports, and nothing installs until the user presses Update.
+     */
+    fun onCheckForAppUpdate() {
+        if (_state.value.appUpdateBusy) return
+        _state.update { it.copy(appUpdateBusy = true, appUpdateMessage = null) }
+
+        viewModelScope.launch {
+            when (val result = AppUpdater.check()) {
+                is AppUpdater.Result.Available -> _state.update {
+                    it.copy(appUpdateBusy = false, appUpdate = result)
+                }
+                is AppUpdater.Result.UpToDate -> _state.update {
+                    it.copy(appUpdateBusy = false, appUpdateMessage = "yt2mp is up to date.")
+                }
+                is AppUpdater.Result.Failed -> _state.update {
+                    it.copy(appUpdateBusy = false, appUpdateMessage = result.message)
+                }
+            }
+        }
+    }
+
+    fun onInstallAppUpdate() {
+        val update = _state.value.appUpdate ?: return
+        if (_state.value.appUpdateBusy) return
+        _state.update { it.copy(appUpdateBusy = true, appUpdateProgress = 0f, appUpdateMessage = null) }
+
+        viewModelScope.launch {
+            val error = AppUpdater.downloadAndInstall(getApplication(), update) { fraction ->
+                _state.update { it.copy(appUpdateProgress = fraction) }
+            }
+            // Android asks for permission the first time an app opens an
+            // installer. Saying so beats a screen that looks like it stalled.
+            val note = error ?: if (!AppUpdater.canRequestInstall(getApplication())) {
+                "Allow yt2mp to install apps, then press Update again."
+            } else {
+                null
+            }
+            _state.update {
+                it.copy(
+                    appUpdateBusy = false,
+                    appUpdateProgress = null,
+                    appUpdateMessage = note,
+                )
+            }
+        }
     }
 
     fun onCheckForUpdate() {

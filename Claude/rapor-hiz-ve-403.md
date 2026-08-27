@@ -119,3 +119,65 @@ Anahtar taraması temiz. Masaüstündeki klasörde; 0.1.2 kaldırıldı.
 - Geçmiş listesi
 - AI proxy'sinin Render'a kurulması
 - Groq anahtarlarının iptali
+
+---
+
+# Ek — Uygulamanın kendini güncellemesi (0.1.4)
+
+Sen "update'e basınca insanlar masaüstündeki gibi yeni sürümü alsın" dedin.
+Masaüstünün kodunu okudum (`app-tauri/src/lib/updater.ts` +
+`tauri.conf.json`): GitHub Releases'e bakıyor, bulursa **soruyor**, kullanıcı
+basınca kuruyor. Aynısını kurdum.
+
+## Şimdi Ayarlar'da iki ayrı satır var
+
+| Satır | Ne günceller |
+|---|---|
+| **yt2mp** | Uygulamanın kendisi (yeni sürüm) |
+| **Downloader** | İçindeki indirme motoru (yt-dlp) |
+
+Önceden sadece ikincisi vardı; senin istediğin birincisiydi.
+
+## Nasıl çalışıyor
+
+1. "Check" → GitHub'daki son sürüme bakar.
+2. Yenisi varsa satırda *"Version 0.1.4 is available."* yazar ve düğme
+   **Update** olur. (Masaüstündeki gibi: bakmak ile kurmak ayrı adım,
+   kullanıcı onaylamadan 100 MB inmez.)
+3. "Update" → APK'yı indirir, yüzde canlı görünür, sonra Android'in kendi
+   kurulum ekranı açılır. Kullanıcı "Update"e basar, biter.
+
+## Android'in getirdiği tek fark
+
+Masaüstü kendini sessizce değiştirebiliyor; **Android bunu yapamaz.** Play
+dışından gelen her kurulum kullanıcı onayından geçer, bu sistem kuralı. İlk
+seferde ayrıca "bu uygulamanın kurulum yapmasına izin ver" ekranı çıkar.
+
+Buna göre iki şey ekledim:
+- İzin verilmemişse satırda düz dille yazıyor: *"Allow yt2mp to install apps,
+  then press Update again."* — kullanıcı takılıp kalmıyor.
+- İnen dosya sürüm adıyla saklanıyor. İzin ekranından dönünce **aynı dosya
+  kullanılıyor**, 100 MB yeniden inmiyor. (İlk denememde iniyordu; testte
+  görüp düzelttim.)
+
+## Uçtan uca test edildi
+
+Emülatörde, 0.0.9 kurulu (release imzalı) → Check → *"Version 0.1.3 is
+available"* → Update → indirdi → kurulum ekranı → onay → **versionCode 1'den
+4'e, versionName 0.0.9'dan 0.1.3'e yükseldi.** Log: "Marking session as
+applied", hata yok.
+
+Ara testte bir kez `INSTALL_FAILED_UPDATE_INCOMPATIBLE` aldım: kurulu olan
+debug imzalı, inen release imzalıydı. Bu testin kendi kurgusundan kaynaklı;
+gerçek kullanıcıda iki taraf da aynı anahtarla imzalı olduğu için çıkmaz —
+aynı imzayla tekrarlayınca sorunsuz yükseldi.
+
+## GitHub Releases
+
+Depoda hiç release yoktu, yani güncelleme sisteminin bakacağı yer boştu.
+`v0.1.3` yayınlandı ve APK'sı eklendi; `v0.1.4` de yayınlanıyor. Bundan sonra
+her yeni sürümü buraya koyman yeterli — uygulamalar orayı okuyor.
+
+## Yeni APK
+
+`yt2mp-0.1.4.apk` — imza aynı, üstüne kurulur, anahtar taraması temiz.
