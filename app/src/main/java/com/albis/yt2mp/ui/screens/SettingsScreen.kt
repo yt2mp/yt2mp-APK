@@ -43,11 +43,18 @@ fun SettingsScreen(
     downloaderVersion: String?,
     updating: Boolean,
     updateMessage: String?,
+    appVersion: String,
+    appUpdateVersion: String?,
+    appUpdateBusy: Boolean,
+    appUpdateMessage: String?,
+    appUpdateProgress: Float?,
     onThemeChange: (ThemePref) -> Unit,
     onDefaultAudioChange: (String) -> Unit,
     onSaveLocationChange: (String) -> Unit,
     onAiEndpointChange: (String) -> Unit,
     onCheckForUpdate: () -> Unit,
+    onCheckForAppUpdate: () -> Unit,
+    onInstallAppUpdate: () -> Unit,
     onBack: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -168,6 +175,42 @@ fun SettingsScreen(
             HorizontalDivider(color = palette.border)
 
             SectionLabel("Updates")
+            SettingRow(
+                name = "yt2mp",
+                hint = buildString {
+                    append("Version ").append(appVersion).append(".")
+                    when {
+                        appUpdateProgress != null ->
+                            append("  Downloading ")
+                                .append((appUpdateProgress * 100).toInt())
+                                .append("%.")
+                        appUpdateVersion != null ->
+                            append("  Version ").append(appUpdateVersion).append(" is available.")
+                        appUpdateMessage != null -> append("  ").append(appUpdateMessage)
+                        else -> append("  The app itself.")
+                    }
+                },
+            ) {
+                // Two steps on purpose, like the desktop build: looking is
+                // separate from installing, so nothing large downloads until
+                // the user has agreed to it.
+                if (appUpdateVersion != null) {
+                    SmallButton(
+                        label = if (appUpdateBusy) "Working…" else "Update",
+                        enabled = !appUpdateBusy,
+                        onClick = onInstallAppUpdate,
+                    )
+                } else {
+                    SmallButton(
+                        label = if (appUpdateBusy) "Checking…" else "Check",
+                        enabled = !appUpdateBusy,
+                        onClick = onCheckForAppUpdate,
+                    )
+                }
+            }
+
+            HorizontalDivider(color = palette.border)
+
             SettingRow(
                 name = "Downloader",
                 hint = buildString {
