@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.albis.yt2mp.data.SaveLocation
 import com.albis.yt2mp.download.FormatOptions
 import com.albis.yt2mp.ui.components.SectionLabel
 import com.albis.yt2mp.ui.components.SegmentedChoice
@@ -37,12 +38,14 @@ import com.albis.yt2mp.ui.theme.Type
 fun SettingsScreen(
     theme: ThemePref,
     defaultAudio: String,
+    saveLocation: String,
     aiEndpoint: String,
     downloaderVersion: String?,
     updating: Boolean,
     updateMessage: String?,
     onThemeChange: (ThemePref) -> Unit,
     onDefaultAudioChange: (String) -> Unit,
+    onSaveLocationChange: (String) -> Unit,
     onAiEndpointChange: (String) -> Unit,
     onCheckForUpdate: () -> Unit,
     onBack: () -> Unit,
@@ -130,12 +133,35 @@ fun SettingsScreen(
             Column(Modifier.padding(vertical = 4.dp)) {
                 SectionLabel("Where files go")
                 Text(
-                    text = "Everything is saved to your Downloads folder, in a " +
-                        "folder called yt2mp. Your music player and gallery " +
-                        "will find them there.",
+                    text = when (saveLocation) {
+                        SaveLocation.FILES_ONLY ->
+                            "Saved to your Downloads folder. You'll find them in " +
+                                "the Files app."
+                        else ->
+                            "Songs are saved to your Music folder so music apps " +
+                                "list them, and to Downloads so the Files app has " +
+                                "them too. Videos always go to Downloads."
+                    },
                     style = Type.sub,
                     color = palette.text3,
-                    modifier = Modifier.padding(bottom = 14.dp),
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                SegmentedChoice(
+                    options = listOf("Files", "Music", "Players"),
+                    selectedIndex = when (saveLocation) {
+                        SaveLocation.FILES_ONLY -> 0
+                        SaveLocation.PLAYERS_MUSIC_FILES -> 2
+                        else -> 1
+                    },
+                    onSelect = {
+                        onSaveLocationChange(
+                            when (it) {
+                                0 -> SaveLocation.FILES_ONLY
+                                2 -> SaveLocation.PLAYERS_MUSIC_FILES
+                                else -> SaveLocation.MUSIC_AND_FILES
+                            }
+                        )
+                    },
                 )
             }
 

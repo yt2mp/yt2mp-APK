@@ -29,6 +29,7 @@ data class HomeState(
     val aiConfigured: Boolean = false,
     val engineProblem: String? = null,
     val defaultAudio: String = "m4a",
+    val saveLocation: String = com.albis.yt2mp.data.SaveLocation.MUSIC_AND_FILES,
     val aiEndpoint: String = "",
     val showSettings: Boolean = false,
     val downloaderVersion: String? = null,
@@ -57,6 +58,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         theme = saved.theme,
                         defaultAudio = saved.defaultAudio,
+                        saveLocation = saved.saveLocation,
                         aiEndpoint = saved.aiEndpoint,
                         aiConfigured = saved.aiEndpoint.isNotBlank(),
                     )
@@ -132,7 +134,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun onDownload(format: Format) {
         val current = _state.value
         val media = current.media ?: return
-        DownloadCoordinator.start(getApplication(), current.url, media.title, format)
+        DownloadCoordinator.start(
+            getApplication(), current.url, media.title, format, current.saveLocation,
+        )
     }
 
     fun onStop(format: Format) = DownloadCoordinator.stop(getApplication(), format.id)
@@ -153,6 +157,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun onDefaultAudioChange(id: String) {
         _state.update { it.copy(defaultAudio = id) }
         viewModelScope.launch { settings.setDefaultAudio(id) }
+    }
+
+    fun onSaveLocationChange(id: String) {
+        _state.update { it.copy(saveLocation = id) }
+        viewModelScope.launch { settings.setSaveLocation(id) }
     }
 
     fun onCheckForUpdate() {
