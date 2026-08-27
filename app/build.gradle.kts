@@ -18,8 +18,8 @@ android {
         // which this app is meant never to show.
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
 
         // Release ships arm64 only; python and ffmpeg weigh ~40MB per ABI and
         // no real phone this targets needs another one.

@@ -71,11 +71,20 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             when (val ready = Engine.ensureReady(getApplication())) {
                 is Engine.Ready.No -> _state.update { it.copy(engineProblem = ready.message) }
-                else -> _state.update {
-                    it.copy(
-                        engineProblem = null,
-                        downloaderVersion = Updater.currentVersion(getApplication()),
-                    )
+                else -> {
+                    _state.update {
+                        it.copy(
+                            engineProblem = null,
+                            downloaderVersion = Updater.currentVersion(getApplication()),
+                        )
+                    }
+                    // The version shipped in the APK gets refused by YouTube
+                    // within months, so replace it once before the user hits a
+                    // download that would only fail.
+                    Updater.updateOnFirstRunIfNeeded(getApplication())
+                    _state.update {
+                        it.copy(downloaderVersion = Updater.currentVersion(getApplication()))
+                    }
                 }
             }
         }
