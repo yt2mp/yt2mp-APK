@@ -26,6 +26,7 @@ object DownloadCoordinator {
         val format: Format,
         val title: String,
         val processId: String,
+        val saveLocation: String,
         val progress: Progress,
     )
 
@@ -40,7 +41,7 @@ object DownloadCoordinator {
 
     fun progressOf(key: String): Progress = jobs.value[key]?.progress ?: Progress.Idle
 
-    fun start(context: Context, url: String, title: String, format: Format) {
+    fun start(context: Context, url: String, title: String, format: Format, saveLocation: String) {
         val key = format.id
         if (jobs.value[key]?.progress is Progress.Running) return
 
@@ -48,12 +49,12 @@ object DownloadCoordinator {
         val app = context.applicationContext
 
         jobs.update {
-            it + (key to Job(key, url, format, title, processId, Progress.Running(0f, format.bytes)))
+            it + (key to Job(key, url, format, title, processId, saveLocation, Progress.Running(0f, format.bytes)))
         }
         DownloadService.sync(app)
 
         running[key] = scope.launch {
-            val result = Engine.download(app, url, format, processId) { fraction ->
+            val result = Engine.download(app, url, format, processId, saveLocation) { fraction ->
                 jobs.update { current ->
                     val job = current[key] ?: return@update current
                     // A stopped or paused job can still receive one late tick
@@ -90,7 +91,7 @@ object DownloadCoordinator {
     fun retry(context: Context, key: String) {
         val job = jobs.value[key] ?: return
         clear(key)
-        start(context, job.url, job.title, job.format)
+        start(context, job.url, job.title, job.format, job.saveLocation)
     }
 
     fun clear(key: String) {

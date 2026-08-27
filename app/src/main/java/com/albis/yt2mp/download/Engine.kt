@@ -77,6 +77,7 @@ object Engine {
         url: String,
         format: Format,
         processId: String,
+        saveLocation: String,
         onProgress: (Float) -> Unit,
     ): Result<MediaStoreSink.Saved> = withContext(Dispatchers.IO) {
         runCatching {
@@ -110,7 +111,12 @@ object Engine {
                     ?.maxByOrNull { it.length() }
                     ?: error("The download finished but no file was produced.")
 
-                MediaStoreSink.save(context, produced).getOrThrow()
+                MediaStoreSink.save(
+                    context = context,
+                    source = produced,
+                    saveLocation = saveLocation,
+                    isAudio = format.kind == Format.Kind.Audio,
+                ).getOrThrow()
             } finally {
                 workDir.deleteRecursively()
             }
