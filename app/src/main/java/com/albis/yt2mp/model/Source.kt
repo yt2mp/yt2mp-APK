@@ -15,6 +15,11 @@ enum class Source(
         placeholder = "youtube.com/watch?v=…  ·  or a playlist link",
         lead = "Paste a video or playlist link to pull the audio or the video.",
     ),
+    Spotify(
+        label = "Spotify",
+        placeholder = "open.spotify.com/track/…  ·  album  ·  playlist",
+        lead = "Paste a Spotify song, album or playlist. The audio comes from YouTube Music.",
+    ),
     TikTok(
         label = "TikTok",
         placeholder = "tiktok.com/@user/video/…",
@@ -44,9 +49,27 @@ enum class Source(
         label = "AI",
         placeholder = "Describe the song or video you want…",
         lead = "Describe what you're after and yt2mp finds it on YouTube.",
+    ),
+    Convert(
+        label = "Convert",
+        placeholder = "",
+        lead = "Pick a video, song or picture from your phone and turn it into another format.",
+    ),
+    Find(
+        label = "Find",
+        placeholder = "Paste a page address…",
+        lead = "Give it an article or a listing that is not a video itself and it digs out whatever is downloadable.",
+    ),
+    History(
+        label = "History",
+        placeholder = "",
+        lead = "Everything you downloaded.",
     );
 
     val isAi: Boolean get() = this == Ai
+
+    /** Tabs that are a page of their own rather than a link field. */
+    val isPage: Boolean get() = this == Convert || this == History
 }
 
 /**
@@ -68,3 +91,24 @@ val Source.notice: String?
     }
 
 val Source.isDegraded: Boolean get() = notice != null
+
+/** Which tab a pasted link belongs to; null when it isn't a web link at all. */
+fun tabForUrl(raw: String): Source? {
+    val url = raw.trim()
+    if (url.startsWith("spotify:", ignoreCase = true)) return Source.Spotify
+    if (!Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(url)) return null
+
+    val host = url.replace(Regex("^https?://", RegexOption.IGNORE_CASE), "")
+        .split('/', '?', '#').first().substringAfterLast('@').substringBefore(':').lowercase()
+    fun on(domain: String) = host == domain || host.endsWith(".$domain")
+
+    return when {
+        listOf("youtube.com", "youtu.be", "youtube-nocookie.com").any(::on) -> Source.YouTube
+        listOf("tiktok.com", "vm.tiktok.com").any(::on) -> Source.TikTok
+        listOf("instagram.com", "instagr.am").any(::on) -> Source.Instagram
+        listOf("twitter.com", "x.com", "t.co").any(::on) -> Source.X
+        on("twitch.tv") -> Source.Twitch
+        listOf("open.spotify.com", "play.spotify.com", "spotify.link", "spotify.app.link").any(::on) -> Source.Spotify
+        else -> Source.Link
+    }
+}

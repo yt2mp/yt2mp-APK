@@ -29,35 +29,35 @@ data class Palette(
 )
 
 val LightPalette = Palette(
-    bg = Color(0xFFF7F7F6),
-    chrome = Color(0xFFECEBE9),
-    surface = Color(0xFFFFFFFF),
-    surface2 = Color(0xFFF2F1EF),
-    surface3 = Color(0xFFE7E5E2),
-    border = Color(0xFFDCD9D5),
-    borderStrong = Color(0xFFC4C0BA),
-    text = Color(0xFF16171A),
-    text2 = Color(0xFF55585E),
-    text3 = Color(0xFF85888E),
+    bg = Color(0xFFF1EADB),
+    chrome = Color(0xFFE8DFCB),
+    surface = Color(0xFFF8F4EC),
+    surface2 = Color(0xFFECE4D3),
+    surface3 = Color(0xFFE2D8C3),
+    border = Color(0xFFD9CEB8),
+    borderStrong = Color(0xFFC3B69C),
+    text = Color(0xFF141217),
+    text2 = Color(0xFF57504A),
+    text3 = Color(0xFF877E71),
     danger = Color(0xFFD1343C),
     warn = Color(0xFF9A6410),
     warnBg = Color(0xFFFDF5E6),
     ok = Color(0xFF1A7F52),
 )
 
-// Not pure black: a warm charcoal, so thumbnails sit on it without the halo
-// a #000 ground gives them.
+// The cream theme at night, as on desktop: a charcoal that leans brown, with
+// the logo's cream as the ink instead of white.
 val DarkPalette = Palette(
-    bg = Color(0xFF131316),
-    chrome = Color(0xFF0E0E11),
-    surface = Color(0xFF1A1A1E),
-    surface2 = Color(0xFF212127),
-    surface3 = Color(0xFF292930),
-    border = Color(0xFF2C2C33),
-    borderStrong = Color(0xFF3D3D46),
-    text = Color(0xFFF2F2F3),
-    text2 = Color(0xFFA9ABB2),
-    text3 = Color(0xFF7C7F87),
+    bg = Color(0xFF1A1714),
+    chrome = Color(0xFF141210),
+    surface = Color(0xFF24201C),
+    surface2 = Color(0xFF2C2621),
+    surface3 = Color(0xFF352E28),
+    border = Color(0xFF332D27),
+    borderStrong = Color(0xFF463E36),
+    text = Color(0xFFF1EADB),
+    text2 = Color(0xFFA89F90),
+    text3 = Color(0xFF8A8174),
     danger = Color(0xFFFF6B70),
     warn = Color(0xFFE0A94A),
     warnBg = Color(0xFF2A2213),

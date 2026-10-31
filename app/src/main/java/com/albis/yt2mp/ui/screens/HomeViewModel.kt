@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.albis.yt2mp.ai.AiSearchClient
+import com.albis.yt2mp.data.HistoryEntry
+import com.albis.yt2mp.data.HistoryStore
 import com.albis.yt2mp.data.SettingsStore
 import com.albis.yt2mp.download.DownloadCoordinator
 import com.albis.yt2mp.download.Engine
@@ -13,6 +15,7 @@ import com.albis.yt2mp.model.Media
 import com.albis.yt2mp.model.Progress
 import com.albis.yt2mp.model.Source
 import com.albis.yt2mp.model.VideoCodec
+import com.albis.yt2mp.model.tabForUrl
 import com.albis.yt2mp.ui.theme.ThemePref
 import com.albis.yt2mp.update.AppUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +66,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     val downloads: StateFlow<Map<String, DownloadCoordinator.Job>> = DownloadCoordinator.state
 
+    val history: StateFlow<List<HistoryEntry>> = HistoryStore.entries
+
     init {
+        HistoryStore.load(app)
         viewModelScope.launch {
             settings.settings.collect { saved ->
                 endpoint = saved.aiEndpoint
@@ -104,7 +110,22 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun onUrlChange(value: String) = _state.update { it.copy(url = value, error = null) }
+    fun onUrlChange(value: String) = _state.update {
+        // A link pasted into the wrong tab moves to the tab it belongs to.
+        val tab = tabForUrl(value)
+        val moves = tab != null && tab != it.source && !it.source.isAi && !it.source.isPage &&
+            it.source != Source.Find
+        it.copy(url = value, error = null, source = if (moves) tab!! else it.source, media = if (moves) null else it.media)
+    }
+
+    fun onHistoryAgain(entry: HistoryEntry) {
+        _state.update { it.copy(source = tabForUrl(entry.url) ?: Source.Link, url = entry.url, media = null, error = null) }
+        onSubmit()
+    }
+
+    fun onHistoryRemove(entry: HistoryEntry) = HistoryStore.remove(getApplication(), entry)
+
+    fun onHistoryClear() = HistoryStore.clear(getApplication())
 
     fun onSourceChange(source: Source) = _state.update {
         it.copy(source = source, media = null, error = null)
