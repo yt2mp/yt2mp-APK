@@ -11,7 +11,7 @@ import com.yausername.youtubedl_android.mapper.VideoInfo
  *
  * yt-dlp reports dozens of variants per video; showing them all would bury the
  * choice. What people decide between is "audio or video" and "how big", so
- * each height appears once, at its smallest workable size.
+ * each height appears once, sized as the file that will really arrive.
  */
 object MediaMapper {
 
@@ -61,9 +61,10 @@ object MediaMapper {
         val withVideo = formats.filter { it.vcodec != "none" && it.height > 0 }
         if (withVideo.isEmpty()) return emptyList()
 
-        val bestAudioBytes = formats
-            .filter { it.vcodec == "none" && it.acodec != "none" }
-            .maxByOrNull { it.abr }
+        // The download takes bestaudio[ext=m4a], not the larger Opus track.
+        val audioOnly = formats.filter { it.vcodec == "none" && it.acodec != "none" }
+        val bestAudioBytes = (audioOnly.filter { it.ext == "m4a" }.maxByOrNull { it.abr }
+            ?: audioOnly.maxByOrNull { it.abr })
             ?.let { sizeOf(it) } ?: 0L
 
         val available = withVideo.map { it.height }.distinct()
@@ -71,13 +72,17 @@ object MediaMapper {
         return OFFERED_HEIGHTS
             .filter { height -> available.any { it >= height - 40 && it <= height + 40 } }
             .mapNotNull { height ->
-                val candidates = withVideo.filter { it.height in (height - 40)..(height + 40) }
+                // Plain HTTPS only: the HLS "Premium" copies carry no usable size.
+                val candidates = withVideo.filter {
+                    it.height in (height - 40)..(height + 40) && it.protocol != "m3u8_native" && it.protocol != "m3u8"
+                }
                 // Must match the codec preference in FormatOptions, or the
-                // size shown is not the size that gets downloaded.
+                // size shown is not the size that gets downloaded. yt-dlp's
+                // "bestvideo" is the biggest stream of the codec, not the smallest.
                 val pick = candidates.filter { it.vcodec?.startsWith("avc1") == true }
-                    .minByOrNull { sizeOf(it) ?: Long.MAX_VALUE }
-                    ?: candidates.filter { it.ext == "mp4" }.minByOrNull { sizeOf(it) ?: Long.MAX_VALUE }
-                    ?: candidates.minByOrNull { sizeOf(it) ?: Long.MAX_VALUE }
+                    .maxByOrNull { sizeOf(it) ?: 0L }
+                    ?: candidates.filter { it.ext == "mp4" }.maxByOrNull { sizeOf(it) ?: 0L }
+                    ?: candidates.maxByOrNull { sizeOf(it) ?: 0L }
                     ?: return@mapNotNull null
 
                 val videoBytes = sizeOf(pick)
