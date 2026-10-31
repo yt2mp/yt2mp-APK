@@ -31,6 +31,10 @@ object HistoryStore {
     @Volatile
     private var loaded = false
 
+    /** Off when the person asked not to keep a list. */
+    @Volatile
+    var enabled = true
+
     private fun file(context: Context) = File(context.applicationContext.filesDir, "history.json")
 
     @Synchronized
@@ -54,6 +58,7 @@ object HistoryStore {
 
     @Synchronized
     fun add(context: Context, entry: HistoryEntry) {
+        if (!enabled) return
         load(context)
         // The same link and format downloaded again moves to the top instead
         // of stacking up.

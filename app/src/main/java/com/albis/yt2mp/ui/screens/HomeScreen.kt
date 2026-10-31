@@ -68,11 +68,18 @@ fun HomeScreen(initialUrl: String? = null) {
         val palette = LocalPalette.current
 
         if (state.showSettings) {
+            val history by viewModel.history.collectAsState()
             SettingsScreen(
                 theme = state.theme,
                 defaultAudio = state.defaultAudio,
+                videoCodec = state.videoCodec,
                 saveLocation = state.saveLocation,
-                aiEndpoint = state.aiEndpoint,
+                keepHistory = state.keepHistory,
+                historyCount = history.size,
+                checkOnStart = state.checkOnStart,
+                groqKey = state.groqKey,
+                aiLeft = state.aiLeft,
+                aiPerDay = AI_PER_DAY,
                 downloaderVersion = state.downloaderVersion,
                 updating = state.updating,
                 updateMessage = state.updateMessage,
@@ -84,7 +91,11 @@ fun HomeScreen(initialUrl: String? = null) {
                 onThemeChange = viewModel::onThemeChange,
                 onDefaultAudioChange = viewModel::onDefaultAudioChange,
                 onSaveLocationChange = viewModel::onSaveLocationChange,
-                onAiEndpointChange = viewModel::onAiEndpointChange,
+                onVideoCodecChange = viewModel::onCodecChange,
+                onKeepHistoryChange = viewModel::onKeepHistoryChange,
+                onClearHistory = viewModel::onHistoryClear,
+                onCheckOnStartChange = viewModel::onCheckOnStartChange,
+                onGroqKeyChange = viewModel::onGroqKeyChange,
                 onCheckForUpdate = viewModel::onCheckForUpdate,
                 onCheckForAppUpdate = viewModel::onCheckForAppUpdate,
                 onInstallAppUpdate = viewModel::onInstallAppUpdate,

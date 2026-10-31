@@ -43,6 +43,12 @@ data class Settings(
     val saveLocation: String = SaveLocation.MUSIC_AND_FILES,
     val aiEndpoint: String = BuildConfig.AI_ENDPOINT,
     val videoCodec: String = "h264",
+    val keepHistory: Boolean = true,
+    val checkOnStart: Boolean = true,
+    /** The person's own Groq key. Empty means the shared service is used. */
+    val groqKey: String = "",
+    /** Epoch millis of each AI search made on the shared service, last 24h. */
+    val aiUses: List<Long> = emptyList(),
 )
 
 class SettingsStore(private val context: Context) {
@@ -52,6 +58,10 @@ class SettingsStore(private val context: Context) {
     private val saveLocationKey = stringPreferencesKey("save_location")
     private val endpointKey = stringPreferencesKey("ai_endpoint")
     private val codecKey = stringPreferencesKey("video_codec")
+    private val keepHistoryKey = stringPreferencesKey("keep_history")
+    private val checkOnStartKey = stringPreferencesKey("check_on_start")
+    private val groqKeyKey = stringPreferencesKey("groq_key")
+    private val aiUsesKey = stringPreferencesKey("ai_uses")
     private val installKey = stringPreferencesKey("install_id")
 
     val settings: Flow<Settings> = context.dataStore.data.map { prefs ->
@@ -62,6 +72,10 @@ class SettingsStore(private val context: Context) {
             saveLocation = prefs[saveLocationKey] ?: SaveLocation.MUSIC_AND_FILES,
             aiEndpoint = prefs[endpointKey] ?: BuildConfig.AI_ENDPOINT,
             videoCodec = prefs[codecKey] ?: "h264",
+            keepHistory = prefs[keepHistoryKey] != "false",
+            checkOnStart = prefs[checkOnStartKey] != "false",
+            groqKey = prefs[groqKeyKey].orEmpty(),
+            aiUses = prefs[aiUsesKey].orEmpty().split(',').mapNotNull { it.toLongOrNull() },
         )
     }
 
@@ -85,6 +99,18 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[installKey] = fresh }
         return fresh
     }
+
+    suspend fun setKeepHistory(on: Boolean) =
+        context.dataStore.edit { it[keepHistoryKey] = on.toString() }.let { }
+
+    suspend fun setCheckOnStart(on: Boolean) =
+        context.dataStore.edit { it[checkOnStartKey] = on.toString() }.let { }
+
+    suspend fun setGroqKey(key: String) =
+        context.dataStore.edit { it[groqKeyKey] = key.trim() }.let { }
+
+    suspend fun setAiUses(uses: List<Long>) =
+        context.dataStore.edit { it[aiUsesKey] = uses.joinToString(",") }.let { }
 
     suspend fun setVideoCodec(id: String) =
         context.dataStore.edit { it[codecKey] = id }.let { }
