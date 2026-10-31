@@ -10,6 +10,7 @@ import com.albis.yt2mp.data.SettingsStore
 import com.albis.yt2mp.download.DownloadCoordinator
 import com.albis.yt2mp.download.Engine
 import com.albis.yt2mp.download.FormatOptions
+import com.albis.yt2mp.download.Converter
 import com.albis.yt2mp.download.Scan
 import com.albis.yt2mp.download.Spotify
 import com.albis.yt2mp.model.PlaylistEntry
@@ -39,6 +40,8 @@ data class HomeState(
     val playlist: Playlist? = null,
     /** What the Find tab dug out of a page; null before any scan. */
     val found: List<Scan.Found>? = null,
+    val convertFiles: List<ConvertItem> = emptyList(),
+    val convertTarget: String? = null,
     /** Ids of the playlist entries that are ticked. */
     val picked: Set<String> = emptySet(),
     val error: String? = null,
@@ -63,6 +66,13 @@ data class HomeState(
     val appUpdateMessage: String? = null,
     /** 0..1 while the new release downloads; null when nothing is running. */
     val appUpdateProgress: Float? = null,
+)
+
+/** One file waiting in, or finished by, the converter. */
+data class ConvertItem(
+    val id: Int,
+    val file: Converter.Picked,
+    val progress: Progress = Progress.Idle,
 )
 
 const val AI_PER_DAY = 5
@@ -195,6 +205,75 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(source = tabForUrl(item.url) ?: Source.Link, url = item.url, found = null, media = null, error = null)
         }
         onSubmit()
+    }
+
+    private var convertIds = 0
+    private val convertJobs = mutableMapOf<Int, kotlinx.coroutines.Job>()
+
+    fun onConvertPicked(uris: List<android.net.Uri>) {
+        val added = uris.mapNotNull { Converter.describe(getApplication(), it) }
+            .map { ConvertItem(++convertIds, it) }
+        if (added.isEmpty()) {
+            _state.update { it.copy(error = "Pick a video, a song or a picture.") }
+            return
+        }
+        _state.update { s ->
+            val files = s.convertFiles + added
+            // The format a list starts on: the first one every file can become.
+            val target = s.convertTarget?.takeIf { id ->
+                Converter.target(id)?.let { t -> files.all { Converter.accepts(t, it.file.kind) } } == true
+            } ?: Converter.TARGETS.firstOrNull { t -> files.all { Converter.natural(t, it.file.kind) } }?.id
+            s.copy(convertFiles = files, convertTarget = target, error = null)
+        }
+    }
+
+    fun onConvertTarget(id: String) = _state.update { it.copy(convertTarget = id) }
+
+    fun onConvertRemove(id: Int) {
+        convertJobs.remove(id)?.cancel()
+        _state.update { it.copy(convertFiles = it.convertFiles.filterNot { f -> f.id == id }) }
+    }
+
+    fun onConvertClear() {
+        convertJobs.values.forEach { it.cancel() }
+        convertJobs.clear()
+        _state.update { it.copy(convertFiles = emptyList(), convertTarget = null) }
+    }
+
+    fun onConvertStart() {
+        val s = _state.value
+        val target = s.convertTarget?.let(Converter::target) ?: return
+        s.convertFiles.filter { it.progress is Progress.Idle || it.progress is Progress.Failed || it.progress is Progress.Stopped }
+            .filter { Converter.accepts(target, it.file.kind) }
+            .forEach { item -> startConvert(item, target) }
+    }
+
+    private fun startConvert(item: ConvertItem, target: Converter.Target) {
+        fun set(p: Progress) = _state.update { s ->
+            s.copy(convertFiles = s.convertFiles.map { if (it.id == item.id) it.copy(progress = p) else it })
+        }
+        set(Progress.Running(0f, null))
+        convertJobs[item.id] = viewModelScope.launch {
+            val result = Converter.convert(getApplication(), item.file, target, _state.value.saveLocation) {
+                set(Progress.Running(it, null))
+            }
+            set(
+                result.fold(
+                    onSuccess = { Progress.Done(it.displayName) },
+                    onFailure = {
+                        if (it is kotlinx.coroutines.CancellationException) Progress.Stopped
+                        else Progress.Failed(
+                            (it as? Converter.Failure)?.message ?: "That didn't convert. Try another format.",
+                        )
+                    },
+                ),
+            )
+            convertJobs.remove(item.id)
+        }
+    }
+
+    fun onConvertStop(id: Int) {
+        convertJobs.remove(id)?.cancel()
     }
 
     fun onHistoryRemove(entry: HistoryEntry) = HistoryStore.remove(getApplication(), entry)

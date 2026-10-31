@@ -35,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albis.yt2mp.model.Progress
 import com.albis.yt2mp.model.Source
 import com.albis.yt2mp.model.notice
+import com.albis.yt2mp.ui.components.AppMark
 import com.albis.yt2mp.ui.components.EmptyHistory
 import com.albis.yt2mp.ui.components.ErrorNotice
 import com.albis.yt2mp.ui.components.InfoNotice
@@ -141,14 +142,18 @@ fun HomeScreen(initialUrl: String? = null) {
                     .padding(top = 18.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (state.source == Source.History) {
-                    val history by viewModel.history.collectAsState()
-                    HistoryScreen(
-                        entries = history,
-                        onAgain = viewModel::onHistoryAgain,
-                        onRemove = viewModel::onHistoryRemove,
-                        onClear = viewModel::onHistoryClear,
+                if (state.source == Source.Convert) {
+                    ConvertScreen(
+                        files = state.convertFiles,
+                        target = state.convertTarget,
+                        onPicked = viewModel::onConvertPicked,
+                        onTarget = viewModel::onConvertTarget,
+                        onRemove = viewModel::onConvertRemove,
+                        onClear = viewModel::onConvertClear,
+                        onStart = viewModel::onConvertStart,
+                        onStop = viewModel::onConvertStop,
                     )
+                    state.error?.let { ErrorNotice(it) }
                     return@Column
                 }
                 if (state.source == Source.History) {
@@ -166,7 +171,11 @@ fun HomeScreen(initialUrl: String? = null) {
                 UrlEntry(
                     value = state.url,
                     placeholder = state.source.placeholder,
-                    submitLabel = if (state.source.isAi) "Search" else "Fetch",
+                    submitLabel = when {
+                        state.source.isAi -> "Search"
+                        state.source == Source.Find -> "Scan"
+                        else -> "Fetch"
+                    },
                     loading = state.fetching,
                     enabled = !aiBlocked,
                     onValueChange = viewModel::onUrlChange,
@@ -178,6 +187,10 @@ fun HomeScreen(initialUrl: String? = null) {
                         "AI search isn't switched on yet. It'll start working once " +
                             "the search service is set up — nothing for you to do."
                     )
+                }
+
+                state.appUpdate?.let {
+                    InfoNotice("Version ${it.version} is available. Open Settings, then Updates.")
                 }
 
                 state.engineProblem?.let {
@@ -253,7 +266,9 @@ private fun TopBar(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("yt2mp", style = Type.button, color = palette.text2)
+        AppMark(dark = dark, size = 22.dp)
+        Box(Modifier.padding(start = 8.dp))
+        Text("yt2mp", style = Type.button, color = palette.text)
 
         Box(Modifier.weight(1f))
 
