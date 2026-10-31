@@ -50,15 +50,15 @@ object FormatOptions {
             // battery. Size is the wrong thing to optimise here.
             request.addOption(
                 "-f",
-                "bestvideo[height<=$height][vcodec^=avc1]+bestaudio[ext=m4a]/" +
-                    "bestvideo[height<=$height][ext=mp4]+bestaudio[ext=m4a]/" +
+                "bestvideo[height<=$height][vcodec^=avc1][protocol=https]+bestaudio[ext=m4a]/" +
+                    "bestvideo[height<=$height][ext=mp4][protocol=https]+bestaudio[ext=m4a]/" +
                     "bestvideo[height<=$height]+bestaudio/" +
                     "best[height<=$height]/best",
             )
         } else {
             request.addOption(
                 "-f",
-                "bestvideo[vcodec^=avc1]+bestaudio[ext=m4a]/" +
+                "bestvideo[vcodec^=avc1][protocol=https]+bestaudio[ext=m4a]/" +
                     "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
             )
         }
