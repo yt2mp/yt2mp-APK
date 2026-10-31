@@ -50,8 +50,8 @@ object DownloadCoordinator {
         format: Format,
         saveLocation: String,
         codec: VideoCodec = VideoCodec.H264,
+        key: String = format.id,
     ) {
-        val key = format.id
         if (jobs.value[key]?.progress is Progress.Running) return
 
         val processId = UUID.randomUUID().toString()
@@ -112,7 +112,7 @@ object DownloadCoordinator {
     fun retry(context: Context, key: String) {
         val job = jobs.value[key] ?: return
         clear(key)
-        start(context, job.url, job.title, job.format, job.saveLocation, job.codec)
+        start(context, job.url, job.title, job.format, job.saveLocation, job.codec, key)
     }
 
     fun clear(key: String) {

@@ -2,6 +2,20 @@ package com.albis.yt2mp.model
 
 import java.util.Locale
 
+/** One video inside a playlist. */
+data class PlaylistEntry(
+    val id: String,
+    val title: String,
+    val url: String,
+    val durationSeconds: Int?,
+)
+
+data class Playlist(
+    val title: String,
+    val uploader: String,
+    val entries: List<PlaylistEntry>,
+)
+
 /** A fetched video, trimmed to what the result card actually shows. */
 data class Media(
     val title: String,

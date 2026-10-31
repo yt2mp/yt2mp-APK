@@ -38,6 +38,8 @@ import com.albis.yt2mp.model.notice
 import com.albis.yt2mp.ui.components.EmptyHistory
 import com.albis.yt2mp.ui.components.ErrorNotice
 import com.albis.yt2mp.ui.components.InfoNotice
+import com.albis.yt2mp.ui.components.PlaylistCard
+import com.albis.yt2mp.download.DownloadCoordinator
 import com.albis.yt2mp.ui.components.ResultCard
 import com.albis.yt2mp.ui.components.SourceTabs
 import com.albis.yt2mp.ui.components.UrlEntry
@@ -53,6 +55,7 @@ import com.albis.yt2mp.ui.theme.Yt2mpTheme
 fun HomeScreen(initialUrl: String? = null) {
     val viewModel: HomeViewModel = viewModel()
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
 
     // Referenced so progress redraws as the coordinator updates.
     val downloads by viewModel.downloads.collectAsState()
@@ -183,6 +186,26 @@ fun HomeScreen(initialUrl: String? = null) {
                 state.source.notice?.let { WarnNotice(it) }
 
                 state.error?.let { ErrorNotice(it) }
+
+                val playlist = state.playlist
+                if (playlist != null) {
+                    PlaylistCard(
+                        playlist = playlist,
+                        picked = state.picked,
+                        progressFor = { downloads[it]?.progress ?: Progress.Idle },
+                        onToggle = viewModel::onPlaylistToggle,
+                        onAll = viewModel::onPlaylistAll,
+                        onDownload = { audio ->
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            viewModel.onPlaylistDownload(audio)
+                        },
+                        onStop = { DownloadCoordinator.stop(context, it) },
+                        onRetry = { DownloadCoordinator.retry(context, it) },
+                    )
+                    return@Column
+                }
 
                 val media = state.media
                 if (media != null) {

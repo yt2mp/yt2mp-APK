@@ -138,7 +138,7 @@ fun AudioButton(
 }
 
 @Composable
-private fun InlineProgress(
+internal fun InlineProgress(
     progress: Progress,
     onStop: () -> Unit,
     onRetry: () -> Unit,
