@@ -38,8 +38,16 @@ object DownloadCoordinator {
 
     val state: StateFlow<Map<String, Job>> = jobs
 
+    /** Conversions in progress; they share the service so they survive the app going to the background. */
+    val converting = MutableStateFlow(0)
+
     val activeCount: Int
-        get() = jobs.value.values.count { it.progress is Progress.Running }
+        get() = jobs.value.values.count { it.progress is Progress.Running } + converting.value
+
+    fun convertingChanged(context: Context, delta: Int) {
+        converting.update { (it + delta).coerceAtLeast(0) }
+        DownloadService.sync(context.applicationContext)
+    }
 
     fun progressOf(key: String): Progress = jobs.value[key]?.progress ?: Progress.Idle
 

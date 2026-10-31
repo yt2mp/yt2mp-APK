@@ -253,9 +253,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             s.copy(convertFiles = s.convertFiles.map { if (it.id == item.id) it.copy(progress = p) else it })
         }
         set(Progress.Running(0f, null))
+        DownloadCoordinator.convertingChanged(getApplication(), +1)
         convertJobs[item.id] = viewModelScope.launch {
-            val result = Converter.convert(getApplication(), item.file, target, _state.value.saveLocation) {
-                set(Progress.Running(it, null))
+            val result = try {
+                Converter.convert(getApplication(), item.file, target, _state.value.saveLocation) {
+                    set(Progress.Running(it, null))
+                }
+            } finally {
+                DownloadCoordinator.convertingChanged(getApplication(), -1)
             }
             set(
                 result.fold(

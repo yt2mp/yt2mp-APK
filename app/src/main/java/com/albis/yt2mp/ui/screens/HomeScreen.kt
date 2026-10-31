@@ -2,6 +2,7 @@ package com.albis.yt2mp.ui.screens
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -69,6 +71,11 @@ fun HomeScreen(initialUrl: String? = null) {
         }
     }
 
+    // Back steps out of settings, then back to the first tab, before it leaves the app.
+    BackHandler(enabled = state.showSettings || state.source != Source.entries.first()) {
+        if (state.showSettings) viewModel.onCloseSettings() else viewModel.onSourceChange(Source.entries.first())
+    }
+
     Yt2mpTheme(pref = state.theme, source = state.source) {
         val palette = LocalPalette.current
 
@@ -120,7 +127,8 @@ fun HomeScreen(initialUrl: String? = null) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(palette.bg)
-                .systemBarsPadding(),
+                .systemBarsPadding()
+                .imePadding(),
         ) {
             TopBar(
                 dark = state.theme != ThemePref.Light,
@@ -279,7 +287,7 @@ private fun TopBar(
             modifier = Modifier
                 .clip(Radius.micro)
                 .clickableNoRipple(onToggleTheme)
-                .padding(6.dp),
+                .padding(12.dp),
         )
 
         Icon(
@@ -289,7 +297,7 @@ private fun TopBar(
             modifier = Modifier
                 .clip(Radius.micro)
                 .clickableNoRipple(onOpenSettings)
-                .padding(6.dp),
+                .padding(12.dp),
         )
     }
 }
