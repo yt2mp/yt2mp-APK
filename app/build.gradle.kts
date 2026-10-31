@@ -27,7 +27,7 @@ android {
 
         // No key ships in the APK — an APK is a zip. The phone only ever talks
         // to our own endpoint, which holds the credentials.
-        buildConfigField("String", "AI_ENDPOINT", "\"\"")
+        buildConfigField("String", "AI_ENDPOINT", "\"https://yt2mp.onrender.com\"")
     }
 
     buildTypes {

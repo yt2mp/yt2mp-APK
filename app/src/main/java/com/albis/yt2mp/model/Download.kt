@@ -21,6 +21,9 @@ data class Format(
     val bytes: Long?,
     /** Sits next to the label so a codec name never stands alone. */
     val note: String? = null,
+    /** Per-codec sizes for a video row; null when YouTube has no such stream. */
+    val h264Bytes: Long? = null,
+    val av1Bytes: Long? = null,
 ) {
     enum class Kind { Audio, Video }
 }
@@ -45,6 +48,16 @@ sealed interface Progress {
 // Figures are compared against each other, not read aloud, so they stay in a
 // fixed locale rather than following the phone's decimal separator.
 private val FIGURES = Locale.US
+
+/** Which video codec a download asks for. H.264 plays on every phone; AV1 is smaller. */
+enum class VideoCodec(val id: String, val label: String) {
+    H264("h264", "H.264"),
+    Av1("av1", "AV1");
+
+    companion object {
+        fun parse(id: String?) = entries.firstOrNull { it.id == id } ?: H264
+    }
+}
 
 fun formatBytes(bytes: Long?): String {
     if (bytes == null || bytes <= 0) return "—"

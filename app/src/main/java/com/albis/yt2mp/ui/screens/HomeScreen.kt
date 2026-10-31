@@ -157,6 +157,8 @@ fun HomeScreen(initialUrl: String? = null) {
                 if (media != null) {
                     ResultCard(
                         media = media,
+                        codec = state.videoCodec,
+                        onCodecChange = viewModel::onCodecChange,
                         progressFor = { downloads[it.id]?.progress ?: Progress.Idle },
                         onDownload = { format ->
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

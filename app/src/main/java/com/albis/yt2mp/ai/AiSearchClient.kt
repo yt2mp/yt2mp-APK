@@ -13,7 +13,12 @@ import java.net.URL
  * anything embedded is public. The endpoint holds the credentials and this
  * only ever sends the user's words.
  */
-class AiSearchClient(private val endpointProvider: () -> String) {
+class AiSearchClient(
+    private val endpointProvider: () -> String,
+    private val installId: suspend () -> String,
+    /** Turns the model's search words into the first matching YouTube link. */
+    private val firstResult: suspend (String) -> String?,
+) {
 
     sealed interface Result {
         data class Found(val url: String) : Result
@@ -25,11 +30,11 @@ class AiSearchClient(private val endpointProvider: () -> String) {
     }
 
     suspend fun search(query: String): Result = withContext(Dispatchers.IO) {
-        val endpoint = endpointProvider().trim().trimEnd('/')
+        val endpoint = endpointProvider().trim().trimEnd('/').removeSuffix("/api")
         if (endpoint.isEmpty()) return@withContext Result.Unconfigured
 
         try {
-            val connection = (URL("$endpoint/ai-search").openConnection() as HttpURLConnection).apply {
+            val connection = (URL("$endpoint/api/ai/search").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15_000
                 readTimeout = 30_000
@@ -38,7 +43,7 @@ class AiSearchClient(private val endpointProvider: () -> String) {
             }
 
             connection.outputStream.use {
-                it.write(JSONObject().put("query", query).toString().toByteArray())
+                it.write(JSONObject().put("install", installId()).put("text", query).toString().toByteArray())
             }
 
             val code = connection.responseCode
@@ -50,7 +55,9 @@ class AiSearchClient(private val endpointProvider: () -> String) {
                 return@withContext Result.Error(readError(body))
             }
 
-            val url = JSONObject(body).optString("url").takeIf { it.isNotBlank() }
+            val words = JSONObject(body).optString("text").takeIf { it.isNotBlank() }
+                ?: return@withContext Result.Error("Couldn't find anything for that. Try different words.")
+            val url = firstResult(words)
                 ?: return@withContext Result.Error("Couldn't find anything for that. Try different words.")
 
             Result.Found(url)
@@ -59,7 +66,10 @@ class AiSearchClient(private val endpointProvider: () -> String) {
         }
     }
 
-    private fun readError(body: String): String = runCatching {
-        JSONObject(body).optString("error").takeIf { it.isNotBlank() }
-    }.getOrNull() ?: "Search isn't working right now. Try again in a bit."
+    private fun readError(body: String): String = when (
+        runCatching { JSONObject(body).optString("error") }.getOrNull()
+    ) {
+        "limit" -> "That's today's 5 free AI searches. Paste a link, or try again tomorrow."
+        else -> "Search isn't working right now. Try again in a bit."
+    }
 }

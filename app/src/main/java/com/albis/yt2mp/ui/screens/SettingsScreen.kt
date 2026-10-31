@@ -232,8 +232,8 @@ fun SettingsScreen(
             SectionLabel("AI search")
             Column(Modifier.padding(vertical = 4.dp)) {
                 Text(
-                    text = "The address of the search service. Leave it empty " +
-                        "and the AI tab stays switched off.",
+                    text = "The search service the AI tab asks (5 free searches a " +
+                        "day). Leave it empty and the AI tab stays switched off.",
                     style = Type.sub,
                     color = palette.text3,
                     modifier = Modifier.padding(bottom = 10.dp),

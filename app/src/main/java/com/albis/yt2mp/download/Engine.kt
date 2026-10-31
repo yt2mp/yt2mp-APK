@@ -5,6 +5,7 @@ import android.util.Log
 import com.albis.yt2mp.model.Format
 import com.albis.yt2mp.model.Media
 import com.albis.yt2mp.model.Source
+import com.albis.yt2mp.model.VideoCodec
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -67,6 +68,22 @@ object Engine {
             }.recoverCatching { throw FriendlyError(friendlyError(it), it) }
         }
 
+    /** The first YouTube result for some search words, or null if there is none. */
+    suspend fun firstSearchResult(context: Context, words: String): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                check(ensureReady(context) is Ready.Yes) { "The downloader isn't ready yet." }
+                val request = YoutubeDLRequest("ytsearch1:$words").apply {
+                    addOption("--flat-playlist")
+                    addOption("--print", "id")
+                    addOption("--no-update")
+                }
+                YoutubeDL.execute(request).out.lineSequence()
+                    .map { it.trim() }.firstOrNull { it.isNotEmpty() }
+                    ?.let { "https://www.youtube.com/watch?v=$it" }
+            }.getOrNull()
+        }
+
     /**
      * Runs one download to completion and hands the file to MediaStore.
      *
@@ -79,6 +96,7 @@ object Engine {
         format: Format,
         processId: String,
         saveLocation: String,
+        codec: VideoCodec,
         onProgress: (Float) -> Unit,
     ): Result<MediaStoreSink.Saved> = withContext(Dispatchers.IO) {
         runCatching {
@@ -98,18 +116,15 @@ object Engine {
 
                 val request = YoutubeDLRequest(url).apply {
                     addOption("--no-playlist")
-                    // Deliberately NOT the fast client used for the fetch: its
-                    // media URLs come back 403 Forbidden when actually
-                    // downloaded. Listing formats and fetching bytes are
-                    // different privileges, so the download keeps yt-dlp's
-                    // default clients even though they cost a few seconds.
-                    if (isYouTube(url)) addOption("--no-update")
+                    // Same clients as the fetch, as on desktop: the default ones now
+                    // reset the connection mid-download without a PO token.
+                    applyFastYoutube(this, url)
                     ffmpegDir?.let { addOption("--ffmpeg-location", it.absolutePath) }
                     addOption("--no-mtime")
                     addOption("-o", "${workDir.absolutePath}/%(title).100s.%(ext)s")
                     addOption("--socket-timeout", "10")
                     addOption("-R", "3")
-                    FormatOptions.apply(this, format)
+                    FormatOptions.apply(this, format, codec)
                 }
 
                 YoutubeDL.execute(request, processId) { progress, _, _ ->
@@ -130,24 +145,24 @@ object Engine {
             } finally {
                 workDir.deleteRecursively()
             }
-        }.recoverCatching { throw asFriendly(it) }
+        }.recoverCatching {
+            Log.e(TAG, "download failed", it)
+            throw asFriendly(it)
+        }
     }
 
     /**
-     * Cuts the wait on the first tap for YouTube links.
+     * Asks YouTube the way the desktop app does ("android,default").
      *
-     * By default yt-dlp asks YouTube as a TV, which answers UNPLAYABLE here and
-     * costs a second round trip, and it downloads the player JavaScript — a
-     * file large enough to dominate the whole request on a phone. Asking as the
-     * VR client skips both. Measured on device across several videos: about
-     * 10s before, about 6s after, with the format list unchanged (144p through
-     * 1080p still offered), so nothing is traded away for the speed.
+     * The VR-only client used here before is not enough any more: without a
+     * PO token YouTube hands it a single 360p stream, so every video offered
+     * one quality and no sizes. This pair returns the full list.
      *
      * Only YouTube is touched; every other site keeps yt-dlp's own defaults.
      */
     private fun applyFastYoutube(request: YoutubeDLRequest, url: String) {
         if (!isYouTube(url)) return
-        request.addOption("--extractor-args", "youtube:player_client=android_vr")
+        request.addOption("--extractor-args", "youtube:player_client=android,default")
         // The bundled binary is older than yt-dlp's 90-day warning window, so
         // it prints an update notice that nobody can act on from inside the app.
         request.addOption("--no-update")

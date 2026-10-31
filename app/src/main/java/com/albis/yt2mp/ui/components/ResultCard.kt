@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,7 +26,9 @@ import coil3.compose.AsyncImage
 import com.albis.yt2mp.model.Format
 import com.albis.yt2mp.model.Media
 import com.albis.yt2mp.model.Progress
+import com.albis.yt2mp.model.VideoCodec
 import com.albis.yt2mp.model.formatDuration
+import com.albis.yt2mp.ui.theme.LocalAccent
 import com.albis.yt2mp.ui.theme.LocalPalette
 import com.albis.yt2mp.ui.theme.Radius
 import com.albis.yt2mp.ui.theme.Type
@@ -33,6 +36,8 @@ import com.albis.yt2mp.ui.theme.Type
 @Composable
 fun ResultCard(
     media: Media,
+    codec: VideoCodec,
+    onCodecChange: (VideoCodec) -> Unit,
     progressFor: (Format) -> Progress,
     onDownload: (Format) -> Unit,
     onStop: (Format) -> Unit,
@@ -112,8 +117,15 @@ fun ResultCard(
 
             if (media.video.isNotEmpty()) {
                 SectionLabel("Video")
-                media.video.forEachIndexed { index, format ->
+                val hasChoice = media.video.any { it.h264Bytes != null && it.av1Bytes != null }
+                if (hasChoice) CodecSwitch(codec, onCodecChange)
+                media.video.forEachIndexed { index, row ->
                     if (index > 0) HorizontalDivider(color = palette.border)
+                    // The size on the row is the size of the file this codec
+                    // gives; a height with no H.264 comes as AV1 and says so.
+                    val av1 = hasChoice && row.av1Bytes != null &&
+                        (codec == VideoCodec.Av1 || row.h264Bytes == null)
+                    val format = if (av1) row.copy(bytes = row.av1Bytes, note = "AV1") else row
                     FormatRow(
                         format = format,
                         progress = progressFor(format),
@@ -124,6 +136,39 @@ fun ResultCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CodecSwitch(codec: VideoCodec, onChange: (VideoCodec) -> Unit) {
+    val palette = LocalPalette.current
+    val accent = LocalAccent.current
+    Column(Modifier.padding(bottom = 6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            VideoCodec.entries.forEach { option ->
+                val on = option == codec
+                Text(
+                    text = option.label,
+                    style = Type.sub,
+                    color = if (on) accent.on else palette.text2,
+                    modifier = Modifier
+                        .clip(Radius.control)
+                        .background(if (on) accent.color else palette.border)
+                        .clickableNoRipple { onChange(option) }
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+        }
+        Text(
+            text = if (codec == VideoCodec.H264) {
+                "H.264 plays on every phone. Higher resolutions only come as AV1."
+            } else {
+                "AV1 is smaller, but older phones may stutter on it."
+            },
+            style = Type.sub,
+            color = palette.text3,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
