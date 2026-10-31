@@ -203,6 +203,7 @@ fun HomeScreen(initialUrl: String? = null) {
                         },
                         onStop = { DownloadCoordinator.stop(context, it) },
                         onRetry = { DownloadCoordinator.retry(context, it) },
+                        withVideo = state.source != Source.Spotify,
                     )
                     return@Column
                 }

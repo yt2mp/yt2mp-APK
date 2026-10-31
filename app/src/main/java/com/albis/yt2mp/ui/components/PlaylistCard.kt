@@ -40,6 +40,8 @@ fun PlaylistCard(
     onDownload: (audio: Boolean) -> Unit,
     onStop: (String) -> Unit,
     onRetry: (String) -> Unit,
+    /** Spotify lists are songs only, so they get no video button. */
+    withVideo: Boolean = true,
 ) {
     val palette = LocalPalette.current
     val accent = LocalAccent.current
@@ -76,7 +78,9 @@ fun PlaylistCard(
             ) {
                 val enabled = picked.isNotEmpty()
                 ActionPill("Audio · ${picked.size}", enabled) { onDownload(true) }
-                ActionPill("Video · ${picked.size}", enabled, filled = false) { onDownload(false) }
+                if (withVideo) {
+                    ActionPill("Video · ${picked.size}", enabled, filled = false) { onDownload(false) }
+                }
                 Box(Modifier.weight(1f))
                 Text(
                     text = if (allPicked) "None" else "All",
