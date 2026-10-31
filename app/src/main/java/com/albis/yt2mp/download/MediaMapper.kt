@@ -74,7 +74,7 @@ object MediaMapper {
             .mapNotNull { height ->
                 // Plain HTTPS only: the HLS "Premium" copies carry no usable size.
                 val candidates = withVideo.filter {
-                    it.height in (height - 40)..(height + 40) && it.protocol != "m3u8_native" && it.protocol != "m3u8"
+                    it.height in (height - 40)..(height + 40) && it.manifestUrl == null
                 }
                 // Must match the codec preference in FormatOptions, or the
                 // size shown is not the size that gets downloaded. yt-dlp's
