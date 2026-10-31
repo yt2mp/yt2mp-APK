@@ -38,6 +38,7 @@ import com.albis.yt2mp.model.notice
 import com.albis.yt2mp.ui.components.EmptyHistory
 import com.albis.yt2mp.ui.components.ErrorNotice
 import com.albis.yt2mp.ui.components.InfoNotice
+import com.albis.yt2mp.ui.components.FoundList
 import com.albis.yt2mp.ui.components.PlaylistCard
 import com.albis.yt2mp.download.DownloadCoordinator
 import com.albis.yt2mp.ui.components.ResultCard
@@ -186,6 +187,11 @@ fun HomeScreen(initialUrl: String? = null) {
                 state.source.notice?.let { WarnNotice(it) }
 
                 state.error?.let { ErrorNotice(it) }
+
+                state.found?.takeIf { it.isNotEmpty() }?.let { items ->
+                    FoundList(items, viewModel::onFoundOpen)
+                    return@Column
+                }
 
                 val playlist = state.playlist
                 if (playlist != null) {

@@ -10,6 +10,7 @@ import com.albis.yt2mp.data.SettingsStore
 import com.albis.yt2mp.download.DownloadCoordinator
 import com.albis.yt2mp.download.Engine
 import com.albis.yt2mp.download.FormatOptions
+import com.albis.yt2mp.download.Scan
 import com.albis.yt2mp.download.Spotify
 import com.albis.yt2mp.model.PlaylistEntry
 import com.albis.yt2mp.download.Updater
@@ -36,6 +37,8 @@ data class HomeState(
     val fetching: Boolean = false,
     val media: Media? = null,
     val playlist: Playlist? = null,
+    /** What the Find tab dug out of a page; null before any scan. */
+    val found: List<Scan.Found>? = null,
     /** Ids of the playlist entries that are ticked. */
     val picked: Set<String> = emptySet(),
     val error: String? = null,
@@ -186,6 +189,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A result from the Find tab goes to the tab it belongs to and is fetched there. */
+    fun onFoundOpen(item: Scan.Found) {
+        _state.update {
+            it.copy(source = tabForUrl(item.url) ?: Source.Link, url = item.url, found = null, media = null, error = null)
+        }
+        onSubmit()
+    }
+
     fun onHistoryRemove(entry: HistoryEntry) = HistoryStore.remove(getApplication(), entry)
 
     fun onHistoryClear() = HistoryStore.clear(getApplication())
@@ -205,7 +216,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val input = current.url.trim()
         if (input.isEmpty() || current.fetching) return
 
-        _state.update { it.copy(fetching = true, error = null, media = null, playlist = null) }
+        _state.update { it.copy(fetching = true, error = null, media = null, playlist = null, found = null) }
 
         viewModelScope.launch {
             val link = if (current.source.isAi) {
@@ -228,6 +239,24 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } else {
                 input
+            }
+
+            if (current.source == Source.Find) {
+                try {
+                    val results = Scan.scan(getApplication(), link)
+                    _state.update {
+                        it.copy(
+                            fetching = false,
+                            found = results,
+                            error = if (results.isEmpty()) "Nothing downloadable was found on that page." else null,
+                        )
+                    }
+                } catch (e: Scan.Failure) {
+                    _state.update { it.copy(fetching = false, error = e.message) }
+                } catch (e: Exception) {
+                    _state.update { it.copy(fetching = false, error = "The scan didn't work. Try again in a moment.") }
+                }
+                return@launch
             }
 
             if (current.source == Source.Spotify) {
