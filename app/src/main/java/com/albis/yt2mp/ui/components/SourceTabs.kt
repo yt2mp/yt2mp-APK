@@ -61,8 +61,9 @@ fun SourceTabs(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    SourceLogo(source, dark, size = 18.dp)
                     Text(
                         text = source.label,
                         style = Type.tab,
