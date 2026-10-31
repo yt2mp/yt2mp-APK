@@ -154,6 +154,9 @@ object Engine {
             // bundled build gets 403s from YouTube, so starting now would fail.
             Updater.updateOnFirstRunIfNeeded(context)
 
+            // A Spotify song downloads from the YouTube Music copy found for it.
+            val url = if (Spotify.isTrackUrl(url)) Spotify.youtubeUrl(url) else url
+
             // A scratch folder per attempt keeps the finished file easy to
             // find afterwards — yt-dlp decides the final extension itself.
             val workDir = File(context.cacheDir, "dl/$processId").apply { mkdirs() }
@@ -234,6 +237,7 @@ object Engine {
     private fun asFriendly(e: Throwable): Throwable = when (e) {
         is YoutubeDL.CanceledException -> Canceled()
         is FriendlyError -> e
+        is Spotify.Failure -> FriendlyError(e.message ?: "That didn't work.", e)
         else -> FriendlyError(friendlyError(e), e)
     }
 

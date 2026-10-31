@@ -10,6 +10,8 @@ import com.albis.yt2mp.data.SettingsStore
 import com.albis.yt2mp.download.DownloadCoordinator
 import com.albis.yt2mp.download.Engine
 import com.albis.yt2mp.download.FormatOptions
+import com.albis.yt2mp.download.Spotify
+import com.albis.yt2mp.model.PlaylistEntry
 import com.albis.yt2mp.download.Updater
 import com.albis.yt2mp.model.Format
 import com.albis.yt2mp.model.Media
@@ -226,6 +228,47 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } else {
                 input
+            }
+
+            if (current.source == Source.Spotify) {
+                try {
+                    val spotifyLink = Spotify.resolve(link)
+                    if (spotifyLink.kind == Spotify.Kind.Track) {
+                        val track = Spotify.track(spotifyLink.id)
+                        val mp3 = FormatOptions.MP3
+                        val media = Media(
+                            title = track.title,
+                            uploader = track.artists.joinToString(", "),
+                            durationSeconds = track.seconds.toInt(),
+                            thumbnailUrl = track.cover,
+                            source = Source.Spotify,
+                            audio = listOf(
+                                Format(FormatOptions.M4A, "M4A", Format.Kind.Audio, null, note = "fastest"),
+                                Format(mp3, "MP3", Format.Kind.Audio, null, note = "converts first"),
+                            ),
+                            video = emptyList(),
+                        )
+                        _state.update { it.copy(fetching = false, media = media, url = track.url) }
+                    } else {
+                        val list = Spotify.collection(spotifyLink)
+                        val playlist = Playlist(
+                            title = list.title,
+                            uploader = "Spotify",
+                            entries = list.tracks.map {
+                                PlaylistEntry(it.id, it.fileTitle, it.url, it.seconds.toInt())
+                            },
+                        )
+                        _state.update {
+                            it.copy(
+                                fetching = false, playlist = playlist,
+                                picked = playlist.entries.map { e -> e.id }.toSet(),
+                            )
+                        }
+                    }
+                } catch (e: Spotify.Failure) {
+                    _state.update { it.copy(fetching = false, error = e.message) }
+                }
+                return@launch
             }
 
             if (current.source == Source.YouTube && Engine.isPlaylistLink(link)) {
