@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import kotlinx.coroutines.flow.combine
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
@@ -30,13 +32,27 @@ class DownloadService : LifecycleService() {
         createChannel()
 
         lifecycleScope.launch {
-            DownloadCoordinator.state.collectLatest { jobs ->
-                val active = jobs.values.filter { it.progress is Progress.Running }
-                if (active.isEmpty()) {
-                    ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                } else {
-                    notify(buildNotification(active))
+            combine(DownloadCoordinator.state, DownloadCoordinator.converting) { jobs, converting -> jobs to converting }
+                .collectLatest { (jobs, converting) ->
+                    val active = jobs.values.filter { it.progress is Progress.Running }
+                    if (active.isEmpty() && converting == 0) {
+                        releaseWake()
+                        ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    } else {
+                        holdWake()
+                        notify(buildNotification(active, converting))
+                    }
+                }
+        }
+
+        // A finished download gets its own line in the shade, so it is known without opening the app.
+        lifecycleScope.launch {
+            var seen = emptySet<String>()
+            DownloadCoordinator.state.collect { jobs ->
+                jobs.values.filter { it.progress is Progress.Done && it.key !in seen }.forEach {
+                    seen = seen + it.key
+                    announceDone(it)
                 }
             }
         }
@@ -47,13 +63,14 @@ class DownloadService : LifecycleService() {
 
         val active = DownloadCoordinator.state.value.values
             .filter { it.progress is Progress.Running }
+        val converting = DownloadCoordinator.converting.value
 
-        if (active.isEmpty()) {
+        if (active.isEmpty() && converting == 0) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        notify(buildNotification(active))
+        notify(buildNotification(active, converting))
         return START_STICKY
     }
 
@@ -75,15 +92,15 @@ class DownloadService : LifecycleService() {
         )
     }
 
-    private fun buildNotification(active: List<DownloadCoordinator.Job>): Notification {
-        val first = active.first()
-        val fraction = (first.progress as? Progress.Running)?.fraction ?: 0f
+    private fun buildNotification(active: List<DownloadCoordinator.Job>, converting: Int): Notification {
+        val first = active.firstOrNull()
+        val fraction = (first?.progress as? Progress.Running)?.fraction ?: 0f
         val percent = (fraction * 100).toInt()
 
-        val title = if (active.size == 1) {
-            first.title
-        } else {
-            "${active.size} downloads"
+        val title = when {
+            active.isEmpty() -> if (converting == 1) "Converting a file" else "Converting $converting files"
+            active.size + converting == 1 -> first!!.title
+            else -> "${active.size + converting} jobs running"
         }
 
         val open = PendingIntent.getActivity(
@@ -97,8 +114,8 @@ class DownloadService : LifecycleService() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText("$percent%")
-            .setProgress(100, percent, false)
+            .setContentText(if (active.isEmpty()) "Working on your phone" else "$percent%")
+            .setProgress(100, percent, active.isEmpty())
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(open)
@@ -106,7 +123,47 @@ class DownloadService : LifecycleService() {
             .build()
     }
 
+    private var wake: PowerManager.WakeLock? = null
+
+    // Keeps the CPU awake with the screen off; released the moment the last job ends.
+    private fun holdWake() {
+        if (wake?.isHeld == true) return
+        wake = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "yt2mp:work")
+            .apply { acquire(2 * 60 * 60 * 1000L) }
+    }
+
+    private fun releaseWake() {
+        wake?.takeIf { it.isHeld }?.release()
+        wake = null
+    }
+
+    override fun onDestroy() {
+        releaseWake()
+        super.onDestroy()
+    }
+
+    private fun announceDone(job: DownloadCoordinator.Job) {
+        val open = PendingIntent.getActivity(
+            this, 1, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(this, DONE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Saved")
+            .setContentText(job.title)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        runCatching { getSystemService(NotificationManager::class.java).notify(job.key.hashCode(), n) }
+    }
+
     private fun createChannel() {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(DONE_CHANNEL_ID, "Finished", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Tells you when a download is saved."
+            },
+        )
         val channel = NotificationChannel(
             CHANNEL_ID,
             "Downloads",
@@ -120,6 +177,7 @@ class DownloadService : LifecycleService() {
 
     companion object {
         private const val CHANNEL_ID = "downloads"
+        private const val DONE_CHANNEL_ID = "finished"
         private const val NOTIFICATION_ID = 1
 
         /**

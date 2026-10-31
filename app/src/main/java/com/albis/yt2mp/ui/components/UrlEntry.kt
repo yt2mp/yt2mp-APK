@@ -45,14 +45,17 @@ fun UrlEntry(
     val accent = LocalAccent.current
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(Radius.control)
                 .background(palette.surface)
                 .border(1.dp, palette.borderStrong, Radius.control)
-                .padding(horizontal = 13.dp, vertical = 12.dp),
+                .padding(start = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+          Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
             if (value.isEmpty()) {
                 Text(placeholder, style = Type.body, color = palette.text3)
             }
@@ -67,6 +70,19 @@ fun UrlEntry(
                 keyboardActions = KeyboardActions(onGo = { onSubmit() }),
                 modifier = Modifier.fillMaxWidth(),
             )
+          }
+          // One tap instead of long-press, select, paste.
+          Text(
+              text = if (value.isEmpty()) "Paste" else "Clear",
+              style = Type.button,
+              color = accent.color,
+              modifier = Modifier
+                  .clickableNoRipple {
+                      if (value.isEmpty()) clipboard.getText()?.text?.trim()?.let(onValueChange)
+                      else onValueChange("")
+                  }
+                  .padding(horizontal = 14.dp, vertical = 14.dp),
+          )
         }
 
         PrimaryButton(

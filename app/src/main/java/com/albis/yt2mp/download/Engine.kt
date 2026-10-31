@@ -175,7 +175,9 @@ object Engine {
                     addOption("--no-mtime")
                     addOption("-o", "${workDir.absolutePath}/%(title).100s.%(ext)s")
                     addOption("--socket-timeout", "10")
-                    addOption("-R", "3")
+                    addOption("-R", "5")
+                    // Small ranged requests ride out the resets a mobile link throws at one long transfer.
+                    addOption("--http-chunk-size", "2M")
                     FormatOptions.apply(this, format, codec)
                 }
 
