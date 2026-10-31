@@ -75,6 +75,18 @@ object DownloadCoordinator {
 
             jobs.update { current ->
                 val job = current[key] ?: return@update current
+                result.onSuccess {
+                    com.albis.yt2mp.data.HistoryStore.add(
+                        app,
+                        com.albis.yt2mp.data.HistoryEntry(
+                            title = job.title,
+                            url = url,
+                            label = format.label,
+                            isAudio = format.kind == Format.Kind.Audio,
+                            at = System.currentTimeMillis(),
+                        ),
+                    )
+                }
                 val next = result.fold(
                     onSuccess = { Progress.Done(it.displayName) },
                     onFailure = { error ->

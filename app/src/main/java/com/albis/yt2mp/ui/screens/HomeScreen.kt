@@ -126,6 +126,26 @@ fun HomeScreen(initialUrl: String? = null) {
                     .padding(top = 18.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                if (state.source == Source.History) {
+                    val history by viewModel.history.collectAsState()
+                    HistoryScreen(
+                        entries = history,
+                        onAgain = viewModel::onHistoryAgain,
+                        onRemove = viewModel::onHistoryRemove,
+                        onClear = viewModel::onHistoryClear,
+                    )
+                    return@Column
+                }
+                if (state.source == Source.History) {
+                    val history by viewModel.history.collectAsState()
+                    HistoryScreen(
+                        entries = history,
+                        onAgain = viewModel::onHistoryAgain,
+                        onRemove = viewModel::onHistoryRemove,
+                        onClear = viewModel::onHistoryClear,
+                    )
+                    return@Column
+                }
                 val aiBlocked = state.source.isAi && !state.aiConfigured
 
                 UrlEntry(
