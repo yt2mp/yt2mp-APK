@@ -3,6 +3,7 @@ package com.albis.yt2mp.download
 import android.content.Context
 import com.albis.yt2mp.model.Format
 import com.albis.yt2mp.model.Progress
+import com.albis.yt2mp.model.VideoCodec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +28,7 @@ object DownloadCoordinator {
         val title: String,
         val processId: String,
         val saveLocation: String,
+        val codec: VideoCodec,
         val progress: Progress,
     )
 
@@ -41,7 +43,14 @@ object DownloadCoordinator {
 
     fun progressOf(key: String): Progress = jobs.value[key]?.progress ?: Progress.Idle
 
-    fun start(context: Context, url: String, title: String, format: Format, saveLocation: String) {
+    fun start(
+        context: Context,
+        url: String,
+        title: String,
+        format: Format,
+        saveLocation: String,
+        codec: VideoCodec = VideoCodec.H264,
+    ) {
         val key = format.id
         if (jobs.value[key]?.progress is Progress.Running) return
 
@@ -49,12 +58,12 @@ object DownloadCoordinator {
         val app = context.applicationContext
 
         jobs.update {
-            it + (key to Job(key, url, format, title, processId, saveLocation, Progress.Running(0f, format.bytes)))
+            it + (key to Job(key, url, format, title, processId, saveLocation, codec, Progress.Running(0f, format.bytes)))
         }
         DownloadService.sync(app)
 
         running[key] = scope.launch {
-            val result = Engine.download(app, url, format, processId, saveLocation) { fraction ->
+            val result = Engine.download(app, url, format, processId, saveLocation, codec) { fraction ->
                 jobs.update { current ->
                     val job = current[key] ?: return@update current
                     // A stopped or paused job can still receive one late tick
@@ -91,7 +100,7 @@ object DownloadCoordinator {
     fun retry(context: Context, key: String) {
         val job = jobs.value[key] ?: return
         clear(key)
-        start(context, job.url, job.title, job.format, job.saveLocation)
+        start(context, job.url, job.title, job.format, job.saveLocation, job.codec)
     }
 
     fun clear(key: String) {

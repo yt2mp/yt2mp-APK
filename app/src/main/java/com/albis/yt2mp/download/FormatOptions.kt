@@ -1,6 +1,7 @@
 package com.albis.yt2mp.download
 
 import com.albis.yt2mp.model.Format
+import com.albis.yt2mp.model.VideoCodec
 import com.yausername.youtubedl_android.YoutubeDLRequest
 
 /**
@@ -17,10 +18,10 @@ object FormatOptions {
     const val M4A = "m4a"
     const val MP3 = "mp3"
 
-    fun apply(request: YoutubeDLRequest, format: Format) {
+    fun apply(request: YoutubeDLRequest, format: Format, codec: VideoCodec = VideoCodec.H264) {
         when (format.kind) {
             Format.Kind.Audio -> audio(request, format.id)
-            Format.Kind.Video -> video(request, format.id)
+            Format.Kind.Video -> video(request, format.id, codec)
         }
     }
 
@@ -41,16 +42,20 @@ object FormatOptions {
         request.addOption("--embed-metadata")
     }
 
-    private fun video(request: YoutubeDLRequest, id: String) {
+    private fun video(request: YoutubeDLRequest, id: String, codec: VideoCodec) {
         val height = id.toIntOrNull()
+        val vcodec = if (codec == VideoCodec.Av1) "av01" else "avc1"
         if (height != null) {
             // H.264 first, even though AV1 and VP9 are smaller at the same
             // height. A mid-range phone decodes H.264 in hardware and plays it
             // cold; AV1 falls back to software, which stutters and drains the
             // battery. Size is the wrong thing to optimise here.
+            // The exact height, not a cap: H.264 stops at 1080p, so a cap would
+            // hand a "1440p" row a smaller file than the card promised.
             request.addOption(
                 "-f",
-                "bestvideo[height<=$height][vcodec^=avc1][protocol=https]+bestaudio[ext=m4a]/" +
+                "bestvideo[height=$height][vcodec^=$vcodec][protocol=https]+bestaudio[ext=m4a]/" +
+                    "bestvideo[height<=$height][vcodec^=avc1][protocol=https]+bestaudio[ext=m4a]/" +
                     "bestvideo[height<=$height][ext=mp4][protocol=https]+bestaudio[ext=m4a]/" +
                     "bestvideo[height<=$height]+bestaudio/" +
                     "best[height<=$height]/best",
@@ -58,7 +63,8 @@ object FormatOptions {
         } else {
             request.addOption(
                 "-f",
-                "bestvideo[vcodec^=avc1][protocol=https]+bestaudio[ext=m4a]/" +
+                "bestvideo[vcodec^=$vcodec][protocol=https]+bestaudio[ext=m4a]/" +
+                    "bestvideo[vcodec^=avc1][protocol=https]+bestaudio[ext=m4a]/" +
                     "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
             )
         }

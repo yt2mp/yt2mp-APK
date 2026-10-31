@@ -85,16 +85,23 @@ object MediaMapper {
                     ?: candidates.maxByOrNull { sizeOf(it) ?: 0L }
                     ?: return@mapNotNull null
 
-                val videoBytes = sizeOf(pick)
+                // Video-only streams get merged with an audio track, so
+                // the number people see has to include both.
+                fun withAudio(f: VideoFormat) =
+                    sizeOf(f)?.let { if (f.acodec == "none") it + bestAudioBytes else it }
+                fun codecBytes(prefix: String) = candidates
+                    .filter { it.vcodec?.startsWith(prefix) == true }
+                    .maxByOrNull { sizeOf(it) ?: 0L }
+                    ?.let(::withAudio)
+                val h264 = codecBytes("avc1")
+                val av1 = codecBytes("av01")
                 Format(
                     id = height.toString(),
                     label = "${height}p",
                     kind = Format.Kind.Video,
-                    // Video-only streams get merged with an audio track, so
-                    // the number people see has to include both.
-                    bytes = videoBytes?.let {
-                        if (pick.acodec == "none") it + bestAudioBytes else it
-                    },
+                    bytes = h264 ?: av1 ?: withAudio(pick),
+                    h264Bytes = h264,
+                    av1Bytes = av1,
                 )
             }
     }

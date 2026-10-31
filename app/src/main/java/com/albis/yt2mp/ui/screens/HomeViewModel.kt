@@ -12,6 +12,7 @@ import com.albis.yt2mp.model.Format
 import com.albis.yt2mp.model.Media
 import com.albis.yt2mp.model.Progress
 import com.albis.yt2mp.model.Source
+import com.albis.yt2mp.model.VideoCodec
 import com.albis.yt2mp.ui.theme.ThemePref
 import com.albis.yt2mp.update.AppUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ data class HomeState(
     val defaultAudio: String = "m4a",
     val saveLocation: String = com.albis.yt2mp.data.SaveLocation.MUSIC_AND_FILES,
     val aiEndpoint: String = "",
+    val videoCodec: VideoCodec = VideoCodec.H264,
     val showSettings: Boolean = false,
     val downloaderVersion: String? = null,
     val updating: Boolean = false,
@@ -47,7 +49,11 @@ data class HomeState(
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private val settings = SettingsStore(app)
-    private val ai = AiSearchClient { endpoint }
+    private val ai = AiSearchClient(
+        endpointProvider = { endpoint },
+        installId = { settings.installId() },
+        firstResult = { Engine.firstSearchResult(app, it) },
+    )
 
     @Volatile
     private var endpoint: String = ""
@@ -67,6 +73,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                         defaultAudio = saved.defaultAudio,
                         saveLocation = saved.saveLocation,
                         aiEndpoint = saved.aiEndpoint,
+                        videoCodec = VideoCodec.parse(saved.videoCodec),
                         aiConfigured = saved.aiEndpoint.isNotBlank(),
                     )
                 }
@@ -152,7 +159,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val media = current.media ?: return
         DownloadCoordinator.start(
             getApplication(), current.url, media.title, format, current.saveLocation,
+            current.videoCodec,
         )
+    }
+
+    fun onCodecChange(codec: VideoCodec) {
+        _state.update { it.copy(videoCodec = codec) }
+        viewModelScope.launch { settings.setVideoCodec(codec.id) }
     }
 
     fun onStop(format: Format) = DownloadCoordinator.stop(getApplication(), format.id)

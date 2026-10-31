@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.albis.yt2mp.BuildConfig
 import com.albis.yt2mp.ui.theme.ThemePref
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -41,6 +42,7 @@ data class Settings(
     val defaultAudio: String = "m4a",
     val saveLocation: String = SaveLocation.MUSIC_AND_FILES,
     val aiEndpoint: String = BuildConfig.AI_ENDPOINT,
+    val videoCodec: String = "h264",
 )
 
 class SettingsStore(private val context: Context) {
@@ -49,6 +51,8 @@ class SettingsStore(private val context: Context) {
     private val audioKey = stringPreferencesKey("default_audio")
     private val saveLocationKey = stringPreferencesKey("save_location")
     private val endpointKey = stringPreferencesKey("ai_endpoint")
+    private val codecKey = stringPreferencesKey("video_codec")
+    private val installKey = stringPreferencesKey("install_id")
 
     val settings: Flow<Settings> = context.dataStore.data.map { prefs ->
         Settings(
@@ -57,6 +61,7 @@ class SettingsStore(private val context: Context) {
             defaultAudio = prefs[audioKey] ?: "m4a",
             saveLocation = prefs[saveLocationKey] ?: SaveLocation.MUSIC_AND_FILES,
             aiEndpoint = prefs[endpointKey] ?: BuildConfig.AI_ENDPOINT,
+            videoCodec = prefs[codecKey] ?: "h264",
         )
     }
 
@@ -68,6 +73,21 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setSaveLocation(id: String) =
         context.dataStore.edit { it[saveLocationKey] = id }.let { }
+
+    /**
+     * The anonymous id the search service counts the daily allowance against.
+     * Made once and kept; it identifies the install, never the person.
+     */
+    suspend fun installId(): String {
+        val existing = context.dataStore.data.map { it[installKey] }.first()
+        if (existing != null) return existing
+        val fresh = java.util.UUID.randomUUID().toString()
+        context.dataStore.edit { it[installKey] = fresh }
+        return fresh
+    }
+
+    suspend fun setVideoCodec(id: String) =
+        context.dataStore.edit { it[codecKey] = id }.let { }
 
     suspend fun setAiEndpoint(url: String) =
         context.dataStore.edit { it[endpointKey] = url.trim() }.let { }
