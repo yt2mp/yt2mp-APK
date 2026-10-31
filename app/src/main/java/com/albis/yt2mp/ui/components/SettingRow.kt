@@ -117,6 +117,32 @@ fun TextSetting(
     }
 }
 
+/** An on/off switch, drawn in the tab's accent. */
+@Composable
+fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    val accent = LocalAccent.current
+
+    Box(
+        modifier = modifier
+            .clip(Radius.pill)
+            .background(if (on) accent.color else palette.surface3)
+            .clickable { onChange(!on) }
+            .padding(3.dp),
+    ) {
+        Row {
+            if (on) Box(Modifier.padding(horizontal = 11.dp))
+            Box(
+                Modifier
+                    .clip(Radius.pill)
+                    .background(if (on) accent.on else palette.text3)
+                    .padding(9.dp),
+            )
+            if (!on) Box(Modifier.padding(horizontal = 11.dp))
+        }
+    }
+}
+
 /** An outlined action sitting at the end of a setting row. */
 @Composable
 fun SmallButton(

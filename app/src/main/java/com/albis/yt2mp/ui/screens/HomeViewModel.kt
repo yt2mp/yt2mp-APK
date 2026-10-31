@@ -21,6 +21,7 @@ import com.albis.yt2mp.update.AppUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,6 +38,11 @@ data class HomeState(
     val saveLocation: String = com.albis.yt2mp.data.SaveLocation.MUSIC_AND_FILES,
     val aiEndpoint: String = "",
     val videoCodec: VideoCodec = VideoCodec.H264,
+    val keepHistory: Boolean = true,
+    val checkOnStart: Boolean = true,
+    val groqKey: String = "",
+    /** Searches left today on the shared service. */
+    val aiLeft: Int = AI_PER_DAY,
     val showSettings: Boolean = false,
     val downloaderVersion: String? = null,
     val updating: Boolean = false,
@@ -49,12 +55,16 @@ data class HomeState(
     val appUpdateProgress: Float? = null,
 )
 
+const val AI_PER_DAY = 5
+private const val DAY_MS = 24L * 60 * 60 * 1000
+
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private val settings = SettingsStore(app)
     private val ai = AiSearchClient(
         endpointProvider = { endpoint },
         installId = { settings.installId() },
+        ownKey = { _state.value.groqKey },
         firstResult = { Engine.firstSearchResult(app, it) },
     )
 
@@ -73,6 +83,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             settings.settings.collect { saved ->
                 endpoint = saved.aiEndpoint
+                HistoryStore.enabled = saved.keepHistory
                 _state.update {
                     it.copy(
                         theme = saved.theme,
@@ -80,8 +91,21 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                         saveLocation = saved.saveLocation,
                         aiEndpoint = saved.aiEndpoint,
                         videoCodec = VideoCodec.parse(saved.videoCodec),
+                        keepHistory = saved.keepHistory,
+                        checkOnStart = saved.checkOnStart,
+                        groqKey = saved.groqKey,
+                        aiLeft = AI_PER_DAY - saved.aiUses.count { t -> System.currentTimeMillis() - t < DAY_MS },
                         aiConfigured = saved.aiEndpoint.isNotBlank(),
                     )
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            if (settings.settings.first().checkOnStart) {
+                val found = AppUpdater.check()
+                if (found is AppUpdater.Result.Available) {
+                    _state.update { it.copy(appUpdate = found) }
                 }
             }
         }
@@ -147,7 +171,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val link = if (current.source.isAi) {
                 when (val result = ai.search(input)) {
-                    is AiSearchClient.Result.Found -> result.url
+                    is AiSearchClient.Result.Found -> {
+                        if (_state.value.groqKey.isBlank()) countAiUse(spent = false)
+                        result.url
+                    }
                     is AiSearchClient.Result.Unconfigured -> {
                         _state.update {
                             it.copy(fetching = false, error = "AI search isn't switched on yet.")
@@ -155,6 +182,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                         return@launch
                     }
                     is AiSearchClient.Result.Error -> {
+                        if (result.message.startsWith("That's today's")) countAiUse(spent = true)
                         _state.update { it.copy(fetching = false, error = result.message) }
                         return@launch
                     }
@@ -182,6 +210,29 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             getApplication(), current.url, media.title, format, current.saveLocation,
             current.videoCodec,
         )
+    }
+
+    fun onKeepHistoryChange(on: Boolean) {
+        _state.update { it.copy(keepHistory = on) }
+        viewModelScope.launch { settings.setKeepHistory(on) }
+    }
+
+    fun onCheckOnStartChange(on: Boolean) {
+        _state.update { it.copy(checkOnStart = on) }
+        viewModelScope.launch { settings.setCheckOnStart(on) }
+    }
+
+    fun onGroqKeyChange(key: String) {
+        _state.update { it.copy(groqKey = key.trim()) }
+        viewModelScope.launch { settings.setGroqKey(key) }
+    }
+
+    /** One search on the shared service used, counted over a rolling day. */
+    private suspend fun countAiUse(spent: Boolean) {
+        val now = System.currentTimeMillis()
+        val recent = settings.settings.first().aiUses.filter { now - it < DAY_MS }
+        val next = if (spent) List(AI_PER_DAY) { now } else recent + now
+        settings.setAiUses(next)
     }
 
     fun onCodecChange(codec: VideoCodec) {
