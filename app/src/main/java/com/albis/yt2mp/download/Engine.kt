@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.albis.yt2mp.model.Format
 import com.albis.yt2mp.model.Media
+import com.albis.yt2mp.model.Playlist
+import com.albis.yt2mp.model.PlaylistEntry
 import com.albis.yt2mp.model.Source
 import com.albis.yt2mp.model.VideoCodec
 import com.yausername.ffmpeg.FFmpeg
@@ -33,6 +35,9 @@ object Engine {
         private set
 
     private val initLock = Mutex()
+
+    /** A playlist of fifty must not start fifty python processes on a phone. */
+    private val slots = kotlinx.coroutines.sync.Semaphore(2)
 
     /**
      * Unpacks the bundled python and ffmpeg on first run. Safe to call more
@@ -68,6 +73,49 @@ object Engine {
             }.recoverCatching { throw FriendlyError(friendlyError(it), it) }
         }
 
+    /** True for a link that names a playlist and no single video to start from. */
+    fun isPlaylistLink(url: String): Boolean {
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        if (!isYouTube(url)) return false
+        val query = u.rawQuery.orEmpty().split('&')
+        val hasList = query.any { it.startsWith("list=") && it.length > 5 }
+        val hasVideo = query.any { it.startsWith("v=") } || u.host.orEmpty().endsWith("youtu.be")
+        return hasList && (!hasVideo || u.path == "/playlist") && !query.any { it.startsWith("list=RD") }
+    }
+
+    /** The entries of a playlist, read without touching each video. */
+    suspend fun fetchPlaylist(context: Context, url: String): Result<Playlist> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                check(ensureReady(context) is Ready.Yes) { "The downloader isn't ready yet." }
+                val request = YoutubeDLRequest(url).apply {
+                    addOption("--flat-playlist")
+                    addOption("-J")
+                    addOption("--no-update")
+                    addOption("--socket-timeout", "10")
+                    addOption("-R", "1")
+                }
+                val json = org.json.JSONObject(YoutubeDL.execute(request).out)
+                val array = json.optJSONArray("entries") ?: error("That playlist is empty.")
+                val entries = (0 until array.length()).mapNotNull { i ->
+                    val e = array.optJSONObject(i) ?: return@mapNotNull null
+                    val id = e.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    PlaylistEntry(
+                        id = id,
+                        title = e.optString("title").ifBlank { id },
+                        url = "https://www.youtube.com/watch?v=$id",
+                        durationSeconds = e.optDouble("duration").takeIf { !it.isNaN() }?.toInt(),
+                    )
+                }
+                check(entries.isNotEmpty()) { "That playlist is empty." }
+                Playlist(
+                    title = json.optString("title").ifBlank { "Playlist" },
+                    uploader = json.optString("uploader").ifBlank { json.optString("channel") },
+                    entries = entries,
+                )
+            }.recoverCatching { throw FriendlyError(friendlyError(it), it) }
+        }
+
     /** The first YouTube result for some search words, or null if there is none. */
     suspend fun firstSearchResult(context: Context, words: String): String? =
         withContext(Dispatchers.IO) {
@@ -99,6 +147,7 @@ object Engine {
         codec: VideoCodec,
         onProgress: (Float) -> Unit,
     ): Result<MediaStoreSink.Saved> = withContext(Dispatchers.IO) {
+        slots.acquire()
         runCatching {
             check(ensureReady(context) is Ready.Yes) { "The downloader isn't ready yet." }
             // If the one-time refresh is still running, wait for it: the
@@ -148,7 +197,7 @@ object Engine {
         }.recoverCatching {
             Log.e(TAG, "download failed", it)
             throw asFriendly(it)
-        }
+        }.also { slots.release() }
     }
 
     /**

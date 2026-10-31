@@ -9,9 +9,11 @@ import com.albis.yt2mp.data.HistoryStore
 import com.albis.yt2mp.data.SettingsStore
 import com.albis.yt2mp.download.DownloadCoordinator
 import com.albis.yt2mp.download.Engine
+import com.albis.yt2mp.download.FormatOptions
 import com.albis.yt2mp.download.Updater
 import com.albis.yt2mp.model.Format
 import com.albis.yt2mp.model.Media
+import com.albis.yt2mp.model.Playlist
 import com.albis.yt2mp.model.Progress
 import com.albis.yt2mp.model.Source
 import com.albis.yt2mp.model.VideoCodec
@@ -31,6 +33,9 @@ data class HomeState(
     val theme: ThemePref = ThemePref.Dark,
     val fetching: Boolean = false,
     val media: Media? = null,
+    val playlist: Playlist? = null,
+    /** Ids of the playlist entries that are ticked. */
+    val picked: Set<String> = emptySet(),
     val error: String? = null,
     val aiConfigured: Boolean = false,
     val engineProblem: String? = null,
@@ -147,6 +152,38 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         onSubmit()
     }
 
+    fun onPlaylistToggle(id: String) = _state.update {
+        it.copy(picked = if (id in it.picked) it.picked - id else it.picked + id)
+    }
+
+    fun onPlaylistAll(all: Boolean) = _state.update {
+        it.copy(picked = if (all) it.playlist?.entries.orEmpty().map { e -> e.id }.toSet() else emptySet())
+    }
+
+    /** Starts every ticked entry; the coordinator runs two at a time. */
+    fun onPlaylistDownload(audio: Boolean) {
+        val current = _state.value
+        val list = current.playlist ?: return
+        val format = if (audio) {
+            val mp3 = current.defaultAudio == FormatOptions.MP3
+            Format(
+                id = if (mp3) FormatOptions.MP3 else FormatOptions.M4A,
+                label = if (mp3) "MP3" else "M4A",
+                kind = Format.Kind.Audio,
+                bytes = null,
+            )
+        } else {
+            // No height: the best H.264 up to 1080p, so every file plays everywhere.
+            Format(id = "best", label = "Video", kind = Format.Kind.Video, bytes = null)
+        }
+        list.entries.filter { it.id in current.picked }.forEach { entry ->
+            DownloadCoordinator.start(
+                getApplication(), entry.url, entry.title, format, current.saveLocation,
+                VideoCodec.H264, key = entry.id,
+            )
+        }
+    }
+
     fun onHistoryRemove(entry: HistoryEntry) = HistoryStore.remove(getApplication(), entry)
 
     fun onHistoryClear() = HistoryStore.clear(getApplication())
@@ -166,7 +203,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val input = current.url.trim()
         if (input.isEmpty() || current.fetching) return
 
-        _state.update { it.copy(fetching = true, error = null, media = null) }
+        _state.update { it.copy(fetching = true, error = null, media = null, playlist = null) }
 
         viewModelScope.launch {
             val link = if (current.source.isAi) {
@@ -189,6 +226,24 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } else {
                 input
+            }
+
+            if (current.source == Source.YouTube && Engine.isPlaylistLink(link)) {
+                Engine.fetchPlaylist(getApplication(), link)
+                    .onSuccess { list ->
+                        _state.update {
+                            it.copy(
+                                fetching = false, playlist = list, url = link,
+                                picked = list.entries.map { e -> e.id }.toSet(),
+                            )
+                        }
+                    }
+                    .onFailure { error ->
+                        _state.update {
+                            it.copy(fetching = false, error = error.message ?: "That didn't work.")
+                        }
+                    }
+                return@launch
             }
 
             Engine.fetch(getApplication(), link, current.source)
