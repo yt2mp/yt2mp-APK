@@ -27,9 +27,9 @@ import java.net.URL
 object AppUpdater {
 
     private const val API =
-        "https://api.github.com/repos/Albis0/yt2mp-APK/releases/latest"
+        "https://api.github.com/repos/Albis0/yt2mp/releases/latest"
     private const val RELEASES_PAGE =
-        "https://github.com/Albis0/yt2mp-APK/releases/latest"
+        "https://github.com/Albis0/yt2mp/releases/latest"
 
     sealed interface Result {
         /** A newer release exists; [version] is what the user is offered. */
