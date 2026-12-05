@@ -33,3 +33,6 @@ google-services.json
 # Android Profiling
 *.hprof
 keystore-password.txt
+
+# internal working notes, not part of the published repo
+/Claude/

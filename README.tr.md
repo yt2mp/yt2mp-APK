@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.png" alt="yt2mp logosu" width="96" height="96">
+<img src="docs/icon.png" alt="yt2mp" width="96" height="96">
 
 # Android için yt2mp
 
@@ -8,15 +8,15 @@
 [yt2mp](https://github.com/yt2mp/yt2mp)'nin Android sürümü: YouTube, Spotify, TikTok,
 Instagram, X ve Twitch'ten indirir, dosya çevirir; hesap yok, reklam yok.
 
-[![Sürüm](https://img.shields.io/github/v/release/yt2mp/yt2mp?style=flat-square&labelColor=15131a&color=ff4a1c)](https://github.com/yt2mp/yt2mp/releases/latest)
-[![Lisans](https://img.shields.io/badge/lisans-GPL--3.0-ff4a1c?style=flat-square&labelColor=15131a)](LICENSE)
-![Android](https://img.shields.io/badge/Android-10%2B-15131a?style=flat-square&logo=android&logoColor=3ddc84)
-![Kotlin](https://img.shields.io/badge/Kotlin-Compose-15131a?style=flat-square&logo=kotlin&logoColor=white)
-![ABI](https://img.shields.io/badge/arm64--v8a-15131a?style=flat-square)
+[![sürüm](https://img.shields.io/github/v/release/yt2mp/yt2mp?style=flat-square&labelColor=15131a&color=ff4a1c)](https://github.com/yt2mp/yt2mp/releases/latest)
+[![lisans](https://img.shields.io/badge/lisans-GPL--3.0-ff4a1c?style=flat-square&labelColor=15131a)](LICENSE)
+![Android 10+](https://img.shields.io/badge/Android-10%2B-15131a?style=flat-square&logo=android&logoColor=3ddc84)
+![Kotlin, Compose](https://img.shields.io/badge/Kotlin-Compose-15131a?style=flat-square&logo=kotlin&logoColor=white)
+![arm64-v8a](https://img.shields.io/badge/arm64--v8a-15131a?style=flat-square)
 
-[🇬🇧 English](README.md) · **🇹🇷 Türkçe**
+[English](README.md) | **Türkçe** | [Español](README.es.md) | [Português](README.pt-BR.md) | [Русский](README.ru.md)
 
-[APK'yı indir](https://github.com/yt2mp/yt2mp/releases/latest) · [Masaüstü uygulaması](https://github.com/yt2mp/yt2mp) · [Web sitesi](https://yt2mp.onrender.com)
+[APK'yı indir](https://github.com/yt2mp/yt2mp/releases/latest) | [Masaüstü uygulaması](https://github.com/yt2mp/yt2mp) | [Web sitesi](https://yt2mp.onrender.com)
 
 </div>
 
@@ -63,3 +63,6 @@ anahtarı depoda yoktur. `tools/emulator.sh` test emülatörünü başlatır.
 [GNU Genel Kamu Lisansı v3.0](LICENSE), masaüstü uygulamasıyla aynı. Şu araçlar
 [youtubedl-android](https://github.com/yausername/youtubedl-android) kütüphanesi (GPL-3.0)
 üzerinden gelir: yt-dlp (Unlicense), FFmpeg (GPL) ve Python (PSF).
+
+Güvenlik sorunları için [SECURITY](.github/SECURITY.md). Diğer her şey için
+[issues](https://github.com/yt2mp/yt2mp/issues).
