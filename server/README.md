@@ -16,7 +16,7 @@ new APK.
 
 ## Install
 
-1. Copy `ai-search/route.ts` into the landing-page repo (`Albis0/yt2mp`) at:
+1. Copy `ai-search/route.ts` into the landing-page repo (`yt2mp/yt2mp`) at:
 
    ```
    app/api/ai-search/route.ts
