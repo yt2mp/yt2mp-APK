@@ -51,8 +51,8 @@ tutmaz. İndirmeler ve geçmiş telefonda kalır.
 ## Derleme
 
 ```bash
-./gradlew :app:assembleDebug      # x86_64, emülatör için
-./gradlew :app:assembleRelease    # arm64-v8a, kendi imza anahtarın gerekir
+./gradlew assembleDebug      # x86_64, emülatör için
+./gradlew assembleRelease    # arm64-v8a, kendi imza anahtarın gerekir
 ```
 
 Sürüm derlemeleri `zipalign -P 16 4` ile hizalanır ve `apksigner` ile imzalanır. İmza

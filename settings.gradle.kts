@@ -21,4 +21,3 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "yt2mp"
-include(":app")

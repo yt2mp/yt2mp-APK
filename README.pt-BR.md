@@ -52,8 +52,8 @@ histórico ficam no celular.
 ## Compilar
 
 ```bash
-./gradlew :app:assembleDebug      # x86_64, para o emulador
-./gradlew :app:assembleRelease    # arm64-v8a, precisa da sua própria chave de assinatura
+./gradlew assembleDebug      # x86_64, para o emulador
+./gradlew assembleRelease    # arm64-v8a, precisa da sua própria chave de assinatura
 ```
 
 As versões de release são alinhadas com `zipalign -P 16 4` e assinadas com `apksigner`. A chave

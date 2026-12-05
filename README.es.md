@@ -53,8 +53,8 @@ el historial se quedan en el móvil.
 ## Compilar
 
 ```bash
-./gradlew :app:assembleDebug      # x86_64, para el emulador
-./gradlew :app:assembleRelease    # arm64-v8a, necesita tu propia clave de firma
+./gradlew assembleDebug      # x86_64, para el emulador
+./gradlew assembleRelease    # arm64-v8a, necesita tu propia clave de firma
 ```
 
 Las versiones de release se alinean con `zipalign -P 16 4` y se firman con `apksigner`. La

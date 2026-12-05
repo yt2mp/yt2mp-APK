@@ -14,7 +14,7 @@ AVD="${1:-yt2mp_test}"
 SDK="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
 EMU="$SDK/emulator/emulator.exe"
 ADB="$SDK/platform-tools/adb.exe"
-APK="app/build/outputs/apk/debug/app-debug.apk"
+APK="build/outputs/apk/debug/app-debug.apk"
 
 if ! "$EMU" -list-avds | grep -qx "$AVD"; then
   echo "No AVD called '$AVD'. Available:"
@@ -39,7 +39,7 @@ if [ -f "$APK" ]; then
   "$ADB" install -r "$APK"
   "$ADB" shell am start -n com.albis.yt2mp/.MainActivity
 else
-  echo "No debug APK yet — run ./gradlew :app:assembleDebug first."
+  echo "No debug APK yet — run ./gradlew assembleDebug first."
 fi
 
 echo "Ready. Screenshot with:"

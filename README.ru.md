@@ -51,8 +51,8 @@ TikTok, Instagram, X и Twitch и конвертирует файлы, без а
 ## Сборка
 
 ```bash
-./gradlew :app:assembleDebug      # x86_64, для эмулятора
-./gradlew :app:assembleRelease    # arm64-v8a, нужен ваш собственный ключ подписи
+./gradlew assembleDebug      # x86_64, для эмулятора
+./gradlew assembleRelease    # arm64-v8a, нужен ваш собственный ключ подписи
 ```
 
 Релизные сборки выравниваются через `zipalign -P 16 4` и подписываются `apksigner`. Ключа

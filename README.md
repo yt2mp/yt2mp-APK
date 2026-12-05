@@ -51,8 +51,8 @@ to Groq and keeps no copy. Downloads and history stay on the phone.
 ## Build
 
 ```bash
-./gradlew :app:assembleDebug      # x86_64, for the emulator
-./gradlew :app:assembleRelease    # arm64-v8a, needs your own signing key
+./gradlew assembleDebug      # x86_64, for the emulator
+./gradlew assembleRelease    # arm64-v8a, needs your own signing key
 ```
 
 Release builds are aligned with `zipalign -P 16 4` and signed with `apksigner`. The signing
